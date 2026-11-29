@@ -12,6 +12,16 @@ Run the app on 127.0.0.1:3000 and supply only local API keys through the process
 
 Operational audit observation: the approved schema export used Supabase's temporary `cli_login_postgres` authentication. Its temporary password expires through the managed role lifecycle. The catalog entry can persist. No production role cleanup was performed.
 
+## Browser verification
+
+In the same isolated app environment, set `ADMIN_ACTIVATION_SECRET` to a synthetic value, `ADMIN_ACTION_ACTOR_ID` to a test-only actor, and grant that actor `assessment-access.company.issue` through `ADMIN_ACTION_CAPABILITIES`. Set `PHASE2_BROWSER_PATH` to the installed Chromium or Edge executable. Run `node tests/e2e/phase2-existing-company.mjs` against localhost:3000. The test creates a uniquely named synthetic company, blocks browser requests to external origins, and leaves the synthetic issuance records available for inspection. It verified the five-stage existing-company wizard, both preview and execution requests, the selected company ID, zero and positive top-ups, and manager-token preservation. The API route previously discarded the existing company ID before action validation.
+
+## Proposed legacy payment recovery
+
+Keep the external scenarios and existing links intact. Before considering a fulfillment change, verify the actual subscribed Stripe event and paid-state predicate. Use a stable purchase identifier to find the recorded fulfillment and the exact legacy token created for it. A repeat purchase with a **different purchase identifier** must remain distinct from a replay, even with the same buyer email.
+
+For new purchases, use one transaction for account resolution, issuance, and the ledger. Evaluate the existing company RPC on staging as the atomic boundary, including token reuse and whether its report visibility preserves buyers' access. Email retries should reuse the recorded entitlement and run separately from credit allocation. For an interrupted historical purchase without a durable purchase key, require reconciliation against its payment evidence before issuing or crediting access. An email match alone does not prove which purchase owns an account or whether a token was already delivered.
+
 ## Release and rollback gates
 
 The email route sends only to a verified participant address. Links rely on existing report authorization, including the same-browser participant proof. Cross-device opening and manager delivery require a separately verified authorization flow. The per-account limit is process-local. Verify a shared throttle under the deployment topology before commercial release.

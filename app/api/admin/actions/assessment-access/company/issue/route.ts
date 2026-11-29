@@ -62,6 +62,7 @@ export async function POST(request: NextRequest) {
     .map((capability) => capability.trim())
     .filter(Boolean);
   const input = {
+    existingCompanyId: body.existingCompanyId,
     assessmentDefinitionId: body.assessmentDefinitionId,
     assessmentDefinitionVersion: body.assessmentDefinitionVersion,
     companyName: body.companyName,
