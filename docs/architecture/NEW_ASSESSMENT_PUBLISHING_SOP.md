@@ -10,3 +10,13 @@
 8. Preserve the prior deployment and existing definition versions. If publication fails, pause new issuance or acquisition for the new assessment, retain attempts and entitlements, and restore the previous compatible deployment under the approved rollback plan.
 
 Status: registry-level draft, pricing, bilingual and collision checks are automated. Full new-assessment execution and simulated external payment fulfillment remain release gates.
+
+## Commercial payment mapping
+
+Record the provider, exact subscribed event types, successful-payment predicate, permitted payment-link or price IDs, assessment ID and version, locale, currency, amount, entitlement shape, entry URL, and report visibility. Keep environment-specific IDs and secrets in the integration configuration. Resolve the mapping server-side from a verified event.
+
+Define a stable purchase key across retries and equivalent notifications. Verify that unpaid or unrelated events cause no writes, duplicates return the original fulfillment, and the account, entitlement, and credit ledger commit atomically. Email delivery should retry independently against the same issued entitlement. Exercise failures before and after each persistence and delivery boundary. Document refund and revocation handling before publication.
+
+The current Outdoor Sales MRI individual sale in Make scenario 6160003 provisions a one-credit company, a company-backed legacy token, and an allocation ledger entry before email. Both language branches use the same entry path and the exported links do not carry a locale parameter. The scenario export does not establish its Stripe subscription or success predicate. The local fixture verified both mappings and redemption and reproduced the billing-email uniqueness failure on replay and retry after a partial account insert. Preserve existing links and token semantics.
+
+The governed company issuance RPC is a candidate for atomic provisioning and request-level idempotency. It introduces policy and manager-token semantics and has company identity checks. A switch requires legacy buyer report access, repeat purchase handling, and replay compatibility tests. The direct individual RPC changes entitlement shape and requires the assessment's individual capability. Neither RPC verifies Stripe events or provides email retry by itself.
