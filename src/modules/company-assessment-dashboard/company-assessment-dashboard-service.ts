@@ -3,6 +3,7 @@ import "server-only";
 import { getSupabaseAdmin } from "@/lib/offline-company";
 import { assessmentRegistry, type AssessmentDefinition } from "@/modules/assessment-definition";
 import { ReportAuthorizationService } from "@/modules/report-authorization";
+import { administrativeEligibility, isAdministrativeFreeScan } from "@/modules/assessment-access-center/administrative-eligibility";
 
 type CompanyRow = { id: string; name: string | null; package_size: number | null; credits_balance: number | null };
 type AttemptRow = { id: string; full_name: string | null; user_email: string | null; created_at: string | null; completed_at: string | null; total_percentage: number | null };
@@ -33,7 +34,7 @@ export type CompanyAssessmentDashboardResult =
 
 export type CompanyAssessmentDashboardDependencies = {
   findCompanyByManagerToken(token: string): Promise<CompanyRow | null>;
-  hasActiveAssessmentAccess(companyId: string, assessmentId: string, now: string): Promise<boolean>;
+  findActiveAssessmentAccess(companyId: string, assessmentId: string, now: string): Promise<{ governed: boolean } | null>;
   findAttempts(companyId: string, assessmentId: string): Promise<AttemptRow[]>;
   findTrackingAllocation(companyId: string, assessmentId: string): Promise<number>;
   authorizeManagerReport(attemptId: string, assessmentSlug: string, managerToken: string): Promise<boolean>;
@@ -52,18 +53,19 @@ function defaultDependencies(): CompanyAssessmentDashboardDependencies {
       if (error) throw error;
       return data as CompanyRow | null;
     },
-    async hasActiveAssessmentAccess(companyId, assessmentId, now) {
+    async findActiveAssessmentAccess(companyId, assessmentId, now) {
       const { data, error } = await client()
         .from("access_tokens")
-        .select("id")
+        .select("issuance_policy_id")
         .eq("company_id", companyId)
         .eq("assessment_type", assessmentId)
         .is("revoked_at", null)
         .or(`expires_at.is.null,expires_at.gt.${now}`)
+        .order("issuance_policy_id", { ascending: false, nullsFirst: false })
         .limit(1)
         .maybeSingle();
       if (error) throw error;
-      return Boolean(data?.id);
+      return data ? { governed: Boolean(data.issuance_policy_id) } : null;
     },
     async findAttempts(companyId, assessmentId) {
       const { data, error } = await client()
@@ -114,16 +116,18 @@ export async function loadCompanyAssessmentDashboard(
   if (!managerToken || !assessmentSlug) return { ok: false, reason: "invalid-request" };
 
   const definition = assessmentRegistry.findCurrentBySlug(assessmentSlug);
-  if (!definition || !definition.capabilities.corporateAvailability) return { ok: false, reason: "assessment-unavailable" };
+  if (!definition) return { ok: false, reason: "assessment-unavailable" };
 
   try {
     const company = await dependencies.findCompanyByManagerToken(managerToken);
     if (!company) return { ok: false, reason: "invalid-manager" };
-    const active = await dependencies.hasActiveAssessmentAccess(company.id, definition.metadata.id, (input.now || new Date()).toISOString());
+    const active = await dependencies.findActiveAssessmentAccess(company.id, definition.metadata.id, (input.now || new Date()).toISOString());
     if (!active) return { ok: false, reason: "access-expired-or-revoked" };
+    const governedCompany = active.governed && administrativeEligibility(definition).company;
+    if (!definition.capabilities.corporateAvailability && !governedCompany) return { ok: false, reason: "assessment-unavailable" };
 
     const attempts = await dependencies.findAttempts(company.id, definition.metadata.id);
-    const managerReportSupported = definition.capabilities.managerReport && definition.report.supportedAudiences.includes("manager");
+    const managerReportSupported = governedCompany || (definition.capabilities.managerReport && definition.report.supportedAudiences.includes("manager"));
     const scoreSupported = supportsScore(definition);
     const participants = await Promise.all(attempts.map(async (attempt): Promise<CompanyAssessmentParticipant> => {
       const status = participantStatus(attempt);
@@ -142,7 +146,7 @@ export async function loadCompanyAssessmentDashboard(
         reportPath: reportAllowed ? `/${definition.metadata.slug}/report?attemptId=${encodeURIComponent(attempt.id)}&managerToken=${encodeURIComponent(managerToken)}` : null,
       };
     }));
-    const capacityKind = definition.pricing.model === "free" ? "tracking" : "credits";
+    const capacityKind = isAdministrativeFreeScan(definition.metadata.id) ? "tracking" : "credits";
     const allocated = capacityKind === "tracking"
       ? await dependencies.findTrackingAllocation(company.id, definition.metadata.id)
       : Math.max(0, Number(company.package_size || 0));

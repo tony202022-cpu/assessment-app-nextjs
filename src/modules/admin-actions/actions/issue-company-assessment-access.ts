@@ -1,4 +1,5 @@
 import "server-only";
+import { administrativeEligibility } from "@/modules/assessment-access-center/administrative-eligibility";
 
 import { assessmentRegistry } from "@/modules/assessment-definition";
 import { validateAssessmentIssuancePolicy } from "@/modules/assessment-issuance-policy/assessment-issuance-policy-validation";
@@ -65,8 +66,8 @@ function currentEligibleDefinition(id: string, version: string) {
   if (definition.metadata.version !== version) {
     throw new AdminActionError("ASSESSMENT_NOT_ELIGIBLE", "Select the current published assessment version.");
   }
-  if (!definition.capabilities.corporateAvailability || !definition.capabilities.managerDashboard) {
-    throw new AdminActionError("ASSESSMENT_NOT_ELIGIBLE", "Company issuance requires an existing production manager dashboard.");
+  if (!administrativeEligibility(definition).company) {
+    throw new AdminActionError("ASSESSMENT_NOT_ELIGIBLE", "Administrative company issuance is not available.");
   }
   if (!CURRENT_COMPANY_ADAPTER_DEFINITIONS.has(definition.metadata.id)) {
     throw new AdminActionError("ASSESSMENT_NOT_ELIGIBLE", "This assessment is not connected to the production company activation adapter.");

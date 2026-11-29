@@ -23,7 +23,9 @@ $env:REPORT_EMAIL_LOCAL_TEST = '1'
 if (-not $env:PHASE2_BROWSER_PATH) {
   $env:PHASE2_BROWSER_PATH = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'
 }
-$server = Start-Process node -ArgumentList 'node_modules/next/dist/bin/next','start','--hostname','127.0.0.1','--port','3000' -WindowStyle Hidden -PassThru
+$next = node -p "require.resolve('next/dist/bin/next')"
+if ($LASTEXITCODE -or -not $next) { throw 'Next.js is unavailable.' }
+$server = Start-Process node -ArgumentList ('"' + $next + '"'),'start','--hostname','127.0.0.1','--port','3000' -WindowStyle Hidden -PassThru
 try {
   $ready = $false
   for ($i=0; $i -lt 25; $i++) {

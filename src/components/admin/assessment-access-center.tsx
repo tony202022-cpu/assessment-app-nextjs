@@ -105,7 +105,9 @@ export function AssessmentAccessCenter({ assessments, companies = [] }: { assess
   const recipientTypes: readonly AssessmentRecipientType[] = freeCompanyScan
     ? selectedAssessment?.individualAvailable ? ["company", "individual"] : ["company"]
     : ["company", "individual", "complimentary"];
-  const reportVisibilityOptions = freeCompanyScan
+  const reportVisibilityOptions = state.accessType !== "company"
+    ? ASSESSMENT_REPORT_VISIBILITIES.filter((value) => value === "participant-only" || value === "admin-only")
+    : freeCompanyScan
     ? ASSESSMENT_REPORT_VISIBILITIES.filter((value) => value !== "admin-only")
     : ASSESSMENT_REPORT_VISIBILITIES;
 
