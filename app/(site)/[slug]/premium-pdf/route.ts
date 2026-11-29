@@ -2,6 +2,10 @@
 import "server-only";
 import { NextRequest } from "next/server";
 import { ReportAuthorizationService } from "@/modules/report-authorization/report-authorization-service";
+import { renderArabicReportPdf } from "@/lib/arabic-report-pdf";
+import { PARTICIPANT_REPORT_ACCESS_COOKIE } from "@/lib/participant-report-access";
+import { OFFLINE_ADMIN_COOKIE } from "@/lib/offline-company";
+import { DEVELOPER_TEST_ACCESS_COOKIE } from "@/lib/admin-assessment-access";
 import { createClient } from "@supabase/supabase-js";
 import {
   getRecommendations,
@@ -524,7 +528,23 @@ export async function GET(request: NextRequest, context: { params: { slug: strin
     }
 
     if (lang === "ar") {
-      return new Response("Arabic premium PDF needs an embedded Arabic font. English premium PDF is ready for testing first.", { status: 501 });
+      const cookieNames = [PARTICIPANT_REPORT_ACCESS_COOKIE, OFFLINE_ADMIN_COOKIE, DEVELOPER_TEST_ACCESS_COOKIE];
+      const cookieHeader = cookieNames.flatMap((name) => {
+        const value = request.cookies.get(name)?.value;
+        return value ? [`${name}=${encodeURIComponent(value)}`] : [];
+      }).join("; ");
+      const bytes = await renderArabicReportPdf(
+        access.attempt.id,
+        url.searchParams.get("managerToken") || "",
+        cookieHeader,
+      );
+      return new Response(new Uint8Array(bytes), {
+        headers: {
+          "Content-Type": "application/pdf",
+          "Content-Disposition": 'inline; filename="sme-business-health-mri-ar.pdf"',
+          "Cache-Control": "private, no-store",
+        },
+      });
     }
 
     const supabase = getSupabaseAdmin();
@@ -612,6 +632,6 @@ export async function GET(request: NextRequest, context: { params: { slug: strin
 });
   } catch (err: any) {
     console.error("Premium PDF generation error:", err);
-    return new Response(`Premium PDF generation failed: ${err?.message || "Unknown error"}`, { status: 500 });
+    return new Response("Premium PDF generation failed", { status: 500 });
   }
 }

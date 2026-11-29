@@ -3222,6 +3222,7 @@ export default async function ReportPage({ params, searchParams }: PageProps) {
     <div
       dir={ar ? "rtl" : "ltr"}
       data-rtl={ar ? "true" : "false"}
+      data-authorized-report="true"
       className="scan-report-container min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50 text-slate-900"
     >
       <style dangerouslySetInnerHTML={{ __html: hardRtlCss }} />
