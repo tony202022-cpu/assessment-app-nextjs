@@ -1,6 +1,7 @@
 import "server-only";
 import chromium from "@sparticuz/chromium";
 import puppeteer from "puppeteer-core";
+import { reportAppOrigin } from "@/lib/report-app-origin";
 
 export async function renderArabicReportPdf(
   attemptId: string,
@@ -8,7 +9,7 @@ export async function renderArabicReportPdf(
   cookieHeader: string,
 ) {
   const local = process.env.REPORT_EMAIL_LOCAL_TEST === "1";
-  const origin = local ? "http://localhost:3000" : "https://app.careerlabsai.com";
+  const origin = reportAppOrigin("localhost");
   const url = new URL("/sme-business-health-mri/report", origin);
   url.searchParams.set("attemptId", attemptId);
   url.searchParams.set("lang", "ar");

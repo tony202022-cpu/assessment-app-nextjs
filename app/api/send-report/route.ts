@@ -1,5 +1,6 @@
 import nodemailer from "nodemailer";
 import { getSupabaseAdmin } from "@/lib/offline-company";
+import { reportAppOrigin } from "@/lib/report-app-origin";
 import { ReportAuthorizationService } from "@/modules/report-authorization/report-authorization-service";
 
 export const runtime = "nodejs";
@@ -53,7 +54,7 @@ export async function POST(request: Request) {
     }
 
     const local = process.env.REPORT_EMAIL_LOCAL_TEST === "1";
-    const origin = local ? "http://127.0.0.1:3000" : "https://app.careerlabsai.com";
+    const origin = reportAppOrigin("127.0.0.1");
     const link = new URL(`/${body.slug}/report/open`, origin);
     link.searchParams.set("attemptId", allowed.attempt.id);
     if (body.lang === "ar") link.searchParams.set("lang", "ar");
