@@ -1,4 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
+import { cookies, headers } from "next/headers";
+import { notFound } from "next/navigation";
+import { ReportAuthorizationService } from "@/modules/report-authorization/report-authorization-service";
 import { getRecommendations as getPdfRecommendations } from "@/lib/pdf-recommendations";
 
 export const runtime = "nodejs";
@@ -242,8 +245,14 @@ export default async function Page({
   searchParams,
 }: {
   params: { attemptId: string };
-  searchParams?: { lang?: string };
+  searchParams?: { lang?: string; managerToken?: string };
 }) {
+  const access = await new ReportAuthorizationService().authorizeAttemptAccess({
+    attemptId: params.attemptId, cookies: cookies(), headers: headers(),
+    managerToken: typeof searchParams?.managerToken === "string" ? searchParams.managerToken : undefined,
+    purpose: "pdf",
+  });
+  if (!access.authorized) notFound();
   const row = await fetchReportRow(params.attemptId);
   if (!row) return <div style={{ padding: 40, textAlign: "center" }}>Report not found</div>;
 

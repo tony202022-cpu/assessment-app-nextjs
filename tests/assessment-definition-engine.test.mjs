@@ -24,6 +24,18 @@ function loadTypeScript(file) {
 
 const { AssessmentLoader, AssessmentDefinitionValidationError } = loadTypeScript("assessment-loader");
 const { AssessmentRegistry, assessmentRegistry } = loadTypeScript("assessment-registry");
+const { administrativeEligibility } = loadTypeScript("../assessment-access-center/administrative-eligibility");
+
+test("unified administrative catalog offers four premium issuance modes and keeps Scans free", () => {
+  const offerings = assessmentRegistry.listCurrent().map(entry => administrativeEligibility(entry));
+  assert.deepEqual(offerings.filter(entry => entry.funding === "premium"),
+    Array.from({ length: 4 }, () => ({ funding: "premium", individual: true, company: true, complimentary: true })));
+  assert.deepEqual(offerings.filter(entry => entry.funding === "free"),
+    Array.from({ length: 2 }, () => ({ funding: "free", individual: true, company: true, complimentary: true })));
+  const legacyRoute = readFileSync(new URL("../app/admin/complimentary/page.tsx", import.meta.url), "utf8");
+  assert.match(legacyRoute, /redirect\("\/admin\/access-center"\)/);
+  assert.doesNotMatch(legacyRoute, /listComplimentaryAssessments|ComplimentaryHome/);
+});
 
 function definition(overrides = {}) {
   const base = {
@@ -78,6 +90,27 @@ test("production assessment capabilities preserve the approved paid, company, an
   const outdoorScan = assessmentRegistry.listCurrent().find((entry) => entry.metadata.id === "outdoor_sales_scan");
   assert.equal(outdoorScan.pricing.model, "free");
   assert.equal(outdoorScan.capabilities.complimentaryAccess, true);
+});
+
+test("free and paid bilingual drafts coexist with current products in a private registry", () => {
+  const baseline = assessmentRegistry.listCurrent();
+  const registry = new AssessmentRegistry(baseline);
+  const free = definition();
+  const paid = definition({
+    metadata: { ...free.metadata, id: "test_paid_assessment", slug: "test-paid-assessment" },
+    pricing: { model: "fixed", individual: { currency: "AUD", amountMinor: 1000 } },
+  });
+  for (const draft of [free, paid]) {
+    registry.register(draft);
+    const { id, version, slug } = draft.metadata;
+    assert.equal(registry.require(id, version).localization.locales.ar.direction, "rtl");
+    assert.equal(registry.findCurrentBySlug(slug), undefined);
+  }
+  assert.deepEqual(registry.listCurrent(), baseline);
+  assert.throws(() => registry.register({
+    ...paid, metadata: { ...paid.metadata, id: "test_slug_collision", slug: free.metadata.slug },
+  }), /Duplicate assessment slug/);
+  assert.equal(registry.require(baseline[0].metadata.id, baseline[0].metadata.version).metadata.slug, baseline[0].metadata.slug);
 });
 
 test("loader accepts and freezes a complete canonical definition", () => {

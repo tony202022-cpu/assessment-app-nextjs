@@ -1,114 +1,84 @@
-import { NextResponse } from "next/server";
 import nodemailer from "nodemailer";
+import { getSupabaseAdmin } from "@/lib/offline-company";
+import { reportAppOrigin } from "@/lib/report-app-origin";
+import { ReportAuthorizationService } from "@/modules/report-authorization/report-authorization-service";
 
 export const runtime = "nodejs";
 
-export async function POST(req: Request) {
-  try {
-    const { email, reportUrl } = await req.json();
+function reply(status: number, body: object, extraHeaders?: Record<string, string>) {
+  return Response.json(body, {
+    status,
+    headers: { "Cache-Control": "no-store", ...extraHeaders },
+  });
+}
 
-    if (!email || !reportUrl) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: "Missing data",
-        },
-        {
-          status: 400,
-        }
-      );
+export async function POST(request: Request) {
+  try {
+    const bearer = request.headers.get("authorization")?.match(/^Bearer (\S+)$/);
+    if (!bearer) return reply(401, { error: "Sign in to email your report." });
+
+    const body = await request.json().catch(() => null);
+    if (!body || typeof body.attemptId !== "string" ||
+        typeof body.slug !== "string" || !/^[a-z0-9-]{1,100}$/.test(body.slug) ||
+        (body.lang !== undefined && body.lang !== "en" && body.lang !== "ar") ||
+        Object.keys(body).some((key) => !["attemptId", "slug", "lang"].includes(key))) {
+      return reply(400, { error: "Invalid report request." });
     }
 
-    const isArabic = reportUrl.includes("lang=ar");
+    const database = getSupabaseAdmin();
+    if (!database) return reply(503, { error: "Email delivery is unavailable." });
+    const { data: { user }, error } = await database.auth.getUser(bearer[1]);
+    if (error || !user?.email_confirmed_at || !user.email ||
+        !/^[^\s@,<>]+@[^\s@,<>]+\.[^\s@,<>]+$/.test(user.email)) {
+      return reply(401, { error: "A verified account email is required." });
+    }
 
-    const transporter = nodemailer.createTransport({
-      host: process.env.SMTP_HOST,
-      port: Number(process.env.SMTP_PORT),
-      secure: true,
-      auth: {
-        user: process.env.SMTP_USER,
-        pass: process.env.SMTP_PASS,
-      },
+    const allowed = await new ReportAuthorizationService().authorizeAttemptAccess({
+      attemptId: body.attemptId,
+      expectedAssessmentSlug: body.slug,
+      headers: request.headers,
+      actorHint: "participant",
+      purpose: "email",
     });
+    if (!allowed.authorized || allowed.actor.type !== "participant" ||
+        allowed.attempt.userId !== user.id || !allowed.attempt.completedAt) {
+      return reply(403, { error: "Report delivery is unavailable for this attempt." });
+    }
 
-    await transporter.sendMail({
-      from: process.env.SMTP_USER,
-      to: email,
+    const quota = await database.rpc("reserve_report_email", { p_user_id: user.id });
+    if (quota.error) {
+      return reply(503, { error: "Email delivery is unavailable." });
+    }
+    if (quota.data !== true) {
+      return reply(429, { error: "Please try again later." }, { "Retry-After": "900" });
+    }
 
-      subject: isArabic
-        ? "تقرير التقييم الخاص بك"
-        : "Your Career Labs AI Assessment Report",
+    const local = process.env.REPORT_EMAIL_LOCAL_TEST === "1";
+    const origin = reportAppOrigin("127.0.0.1");
+    const link = new URL(`/${body.slug}/report/open`, origin);
+    link.searchParams.set("attemptId", allowed.attempt.id);
+    if (body.lang === "ar") link.searchParams.set("lang", "ar");
+    const host = local ? "127.0.0.1" : process.env.SMTP_HOST;
+    const port = local ? 54325 : Number(process.env.SMTP_PORT);
+    const from = local ? "reports@example.invalid" : process.env.SMTP_USER;
+    const pass = process.env.SMTP_PASS;
+    if (!host || !port || !from || (!local && !pass)) {
+      return reply(503, { error: "Email delivery is unavailable." });
+    }
 
-      html: isArabic
-        ? `
-          <div dir="rtl" style="font-family: Arial, sans-serif; line-height:1.8;">
-            <p>مرحباً،</p>
-
-            <p>شكراً لإكمال التقييم.</p>
-
-            <p>
-              يمكنك الوصول إلى تقريرك في أي وقت من خلال الرابط التالي:
-            </p>
-
-            <p>
-              <a href="${reportUrl}">
-                فتح التقرير
-              </a>
-            </p>
-
-           <p style="margin-top:20px;color:#666;">
-  يمكنك مشاركة هذا التقرير بشكل آمن مع مدير أو زميل أو مستشار أو مدرب أو شريك عمل مباشرة من داخل التقرير.
-</p>
-
-<p>
-  مع التحية،
-  <br />
-  Career Labs AI
-</p>
-          </div>
-        `
-        : `
-          <div style="font-family: Arial, sans-serif; line-height:1.8;">
-            <p>Hello,</p>
-
-            <p>Thank you for completing your assessment.</p>
-
-            <p>
-              You can access your report anytime using the link below:
-            </p>
-
-            <p>
-              <a href="${reportUrl}">
-                Open My Report
-              </a>
-            </p>
-
-            <p style="margin-top:20px;color:#666;">
-  You may securely share this report with a manager, colleague, consultant, coach, or business partner directly from within the report.
-</p>
-
-<p>
-  Regards,
-  <br />
-  Career Labs AI
-</p>
-          </div>
-        `,
+    const transport = nodemailer.createTransport({
+      host, port, secure: !local,
+      auth: local ? undefined : { user: from, pass },
     });
-
-    return NextResponse.json({
-      success: true,
+    await transport.sendMail({
+      from,
+      to: { address: user.email, name: "" },
+      subject: body.lang === "ar" ? "تقرير تقييم Career Labs AI" : "Your Career Labs AI assessment report",
+      text: body.lang === "ar" ? `سجّل الدخول بحساب التقييم لفتح تقريرك: ${link.href}`
+        : `Sign in with your assessment account to open your report: ${link.href}`,
     });
-  } catch (error) {
-    console.error(error);
-
-    return NextResponse.json(
-      {
-        success: false,
-      },
-      {
-        status: 500,
-      }
-    );
+    return reply(200, { success: true });
+  } catch {
+    return reply(503, { error: "Email delivery is unavailable." });
   }
 }

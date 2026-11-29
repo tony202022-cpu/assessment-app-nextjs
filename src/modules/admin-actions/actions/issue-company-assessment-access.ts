@@ -1,4 +1,5 @@
 import "server-only";
+import { administrativeEligibility } from "@/modules/assessment-access-center/administrative-eligibility";
 
 import { assessmentRegistry } from "@/modules/assessment-definition";
 import { validateAssessmentIssuancePolicy } from "@/modules/assessment-issuance-policy/assessment-issuance-policy-validation";
@@ -43,7 +44,6 @@ export type IssueCompanyAssessmentAccessOutput = {
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const FREE_COMPANY_SCAN_IDS = new Set(["outdoor_sales_scan", "sales_manager_scan"]);
-const CURRENT_COMPANY_ADAPTER_DEFINITIONS = new Set(["outdoor_sales_mri", "outdoor_sales_scan", "sales_manager_scan"]);
 
 function isFreeCompanyScan(id: string) {
   return FREE_COMPANY_SCAN_IDS.has(id);
@@ -65,11 +65,8 @@ function currentEligibleDefinition(id: string, version: string) {
   if (definition.metadata.version !== version) {
     throw new AdminActionError("ASSESSMENT_NOT_ELIGIBLE", "Select the current published assessment version.");
   }
-  if (!definition.capabilities.corporateAvailability || !definition.capabilities.managerDashboard) {
-    throw new AdminActionError("ASSESSMENT_NOT_ELIGIBLE", "Company issuance requires an existing production manager dashboard.");
-  }
-  if (!CURRENT_COMPANY_ADAPTER_DEFINITIONS.has(definition.metadata.id)) {
-    throw new AdminActionError("ASSESSMENT_NOT_ELIGIBLE", "This assessment is not connected to the production company activation adapter.");
+  if (!administrativeEligibility(definition).company) {
+    throw new AdminActionError("ASSESSMENT_NOT_ELIGIBLE", "Administrative company issuance is not available.");
   }
   return definition;
 }

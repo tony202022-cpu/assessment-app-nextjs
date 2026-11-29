@@ -165,6 +165,10 @@ function defaultDependencies(): ReportAuthorizationDependencies {
         .maybeSingle();
       if (error) throw error;
       if (!data) return null;
+      const { data: assessment, error: assessmentError } = await requireClient()
+        .from("assessments").select("status").eq("id", data.assessment_id).maybeSingle();
+      if (assessmentError) throw assessmentError;
+      if (assessment?.status === "draft") return null;
       let reportVisibility: ReportAuthorizationAttempt["reportVisibility"] = null;
       if (data.issuance_policy_id) {
         const { data: policy, error: policyError } = await requireClient()

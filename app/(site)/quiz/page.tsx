@@ -86,6 +86,7 @@ export default function QuizPage({
   const [shuffledOptions, setShuffledOptions] = useState<
     Array<{ text: string; index: number }>
   >([]);
+  const [optionsQuestionId, setOptionsQuestionId] = useState("");
 const [selectedOptionIndex, setSelectedOptionIndex] = useState<number | null>(null);
   // ✅ NEW: holds the deadline timestamp (ms)
   const deadlineMsRef = useRef<number | null>(null);
@@ -160,6 +161,7 @@ const [selectedOptionIndex, setSelectedOptionIndex] = useState<number | null>(nu
 
   // 2) Fetch questions
   useEffect(() => {
+    let cancelled = false;
     const fetchQuestions = async () => {
       if (!assessmentId) return;
       if (!attemptId) return;
@@ -173,6 +175,7 @@ const [selectedOptionIndex, setSelectedOptionIndex] = useState<number | null>(nu
           .eq("id", attemptId)
           .maybeSingle();
         const { data: authData } = await supabase.auth.getUser();
+        if (cancelled) return;
         const authenticatedUserId = authData.user?.id || "";
 
         if (
@@ -206,6 +209,7 @@ const [selectedOptionIndex, setSelectedOptionIndex] = useState<number | null>(nu
       if (error) console.warn("Questions fetch attempt1 error:", error);
 
       if (!data || data.length === 0) {
+        if (cancelled) return;
         // Attempt 2: assessmentId (camel)
         const res2 = await supabase
           .from("questions")
@@ -218,6 +222,7 @@ const [selectedOptionIndex, setSelectedOptionIndex] = useState<number | null>(nu
         error = res2.error || null;
       }
 
+      if (cancelled) return;
       if (!data || data.length === 0) {
         toast.error(isArabic ? "لا توجد أسئلة لهذا التقييم" : "No questions found for this assessment");
         setLoading(false);
@@ -262,6 +267,7 @@ const [selectedOptionIndex, setSelectedOptionIndex] = useState<number | null>(nu
     };
 
     fetchQuestions();
+    return () => { cancelled = true; };
   }, [assessmentId, questionLimit, isArabic, attemptId, timeLimitSeconds, router, slug]);
 
 // ✅ 3) Timer (deadline-based, survives leaving the page)
@@ -349,6 +355,7 @@ useEffect(() => {
     }));
 
     setShuffledOptions(shuffleArray(opts));
+    setOptionsQuestionId(String(currentQuestion.id));
   }, [currentQuestionIndex, urlLang, isTransitioning, currentQuestion, isSubmitting]);
 
   // ✅ helper: clear deadline storage when quiz ends
@@ -425,7 +432,7 @@ useEffect(() => {
 
   // 7) Option select
   const handleOptionSelect = (originalOptionIndex: number, displayedOptionIndex: number) => {
-    if (isTransitioning || isSubmitting) return;
+    if (isTransitioning || isSubmitting || optionsQuestionId !== String(currentQuestion?.id)) return;
 setSelectedOptionIndex(displayedOptionIndex);
     const copy = [...selectedAnswers];
     copy[currentQuestionIndex] = {
@@ -526,7 +533,7 @@ setTimeout(() => {
               <button
                 key={index}
                 onClick={() => handleOptionSelect(option.index, index)}
-                disabled={isTransitioning || isSubmitting}
+                disabled={isTransitioning || isSubmitting || optionsQuestionId !== String(currentQuestion?.id)}
                 className={`relative min-h-12 w-full rounded-xl border px-3 py-2.5 shadow-sm backdrop-blur-xl transition-all duration-200 hover:bg-white/90 hover:shadow-md active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 sm:min-h-14 sm:px-4 sm:py-3 md:px-5 md:py-3.5 lg:py-4 [@media(max-height:700px)]:py-2 ${
                   selectedOptionIndex === index
                     ? "border-indigo-500 bg-indigo-50 ring-2 ring-indigo-200"

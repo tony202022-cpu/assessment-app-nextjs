@@ -138,6 +138,13 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Missing access token" }, { status: 400 });
     }
 
+    const canonicalSlug = slug === "scan" ? "outdoor-scan" : slug === "mri" ? "outdoor-mri" : slug;
+    const { data: published, error: publicationError } = await supabaseAdmin
+      .from("assessments").select("id").eq("slug", canonicalSlug).eq("status", "active").maybeSingle();
+    if (publicationError || !published) {
+      return NextResponse.json({ error: "Assessment not available" }, { status: 404 });
+    }
+
     const freeCompanyScan = await startFreeCompanyScan(supabaseAdmin, {
       token,
       slug,

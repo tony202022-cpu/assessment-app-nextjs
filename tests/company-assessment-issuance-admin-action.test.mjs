@@ -48,11 +48,10 @@ test("operation ID serializes retries and returns the original issuance", () => 
   assert.match(migration, /request_id_conflict/);
 });
 
-test("only current manager-dashboard-backed company definitions can execute", () => {
-  assert.match(page, /definition\.capabilities\.managerDashboard/);
-  assert.match(action, /corporateAvailability/);
-  assert.match(action, /managerDashboard/);
-  assert.match(action, /CURRENT_COMPANY_ADAPTER_DEFINITION/);
+test("current company definitions use separate administrative eligibility", () => {
+  assert.match(page, /administrativeEligibility\(definition\)/);
+  assert.match(action, /administrativeEligibility\(definition\)\.company/);
+  assert.doesNotMatch(action, /CURRENT_COMPANY_ADAPTER_DEFINITION/);
   assert.match(migration, /p_assessment_definition_id <> 'outdoor_sales_mri'/);
 });
 

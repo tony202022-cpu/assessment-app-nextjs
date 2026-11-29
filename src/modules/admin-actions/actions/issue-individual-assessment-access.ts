@@ -1,6 +1,7 @@
 import "server-only";
 
 import { assessmentRegistry } from "@/modules/assessment-definition";
+import { administrativeEligibility, individualReportVisibilityAllowed, isAdministrativeFreeScan } from "@/modules/assessment-access-center/administrative-eligibility";
 import type { AssessmentIssuanceType, AssessmentReportVisibility } from "@/modules/assessment-issuance-policy/assessment-issuance-policy";
 import { validateAssessmentIssuancePolicy } from "@/modules/assessment-issuance-policy/assessment-issuance-policy-validation";
 import { getSupabaseAdmin } from "@/lib/offline-company";
@@ -40,11 +41,15 @@ function definitionFor(input: IssueIndividualAssessmentAccessInput) {
   if (!definition || definition.metadata.version !== input.assessmentDefinitionVersion) {
     throw new AdminActionError("ASSESSMENT_NOT_ELIGIBLE", "Select the current published assessment version.");
   }
-  if (definition.metadata.id !== "outdoor_sales_scan" || !definition.capabilities.individualAvailability) {
-    throw new AdminActionError("ASSESSMENT_NOT_ELIGIBLE", "This direct issuance path is limited to Outdoor Sales Scan.");
+  const eligibility = administrativeEligibility(definition);
+  if (!eligibility.individual) {
+    throw new AdminActionError("ASSESSMENT_NOT_ELIGIBLE", "Direct individual access is not enabled for this assessment.");
   }
-  if (input.recipientType === "complimentary" && !definition.capabilities.complimentaryAccess) {
+  if (input.recipientType === "complimentary" && !eligibility.complimentary) {
     throw new AdminActionError("ASSESSMENT_NOT_ELIGIBLE", "Complimentary access is not enabled for this assessment.");
+  }
+  if (eligibility.funding === "free" && input.issuanceType !== "complimentary") {
+    throw new AdminActionError("ASSESSMENT_NOT_ELIGIBLE", "Paid direct issuance is not enabled through this action.");
   }
   return definition;
 }
@@ -58,7 +63,7 @@ function database() {
 export const issueIndividualAssessmentAccessAction: AdminActionDefinition<IssueIndividualAssessmentAccessInput, IssueIndividualAssessmentAccessOutput> = {
   id: "assessment-access.individual.issue",
   title: "Issue Individual Assessment Access",
-  description: "Issue one governed direct Outdoor Sales Scan link through the existing access-token architecture.",
+  description: "Issue one governed named link through the existing access-token architecture.",
   permission: { anyOf: ["assessment-access.individual.issue"] },
   confirmation: {
     level: "dangerous",
@@ -78,22 +83,23 @@ export const issueIndividualAssessmentAccessAction: AdminActionDefinition<IssueI
     const normalized: IssueIndividualAssessmentAccessInput = {
       assessmentDefinitionId: normalize(value.assessmentDefinitionId),
       assessmentDefinitionVersion: normalize(value.assessmentDefinitionVersion),
-      recipientType: (normalize(value.assessmentDefinitionId) === "outdoor_sales_scan" ? "individual" : normalize(value.recipientType)) as IssueIndividualAssessmentAccessInput["recipientType"],
+      recipientType: (isAdministrativeFreeScan(normalize(value.assessmentDefinitionId)) ? "individual" : normalize(value.recipientType)) as IssueIndividualAssessmentAccessInput["recipientType"],
       participantName: normalize(value.participantName),
       participantEmail: normalize(value.participantEmail).toLowerCase(),
-      issuanceType: (normalize(value.assessmentDefinitionId) === "outdoor_sales_scan" ? "complimentary" : normalize(value.issuanceType)) as AssessmentIssuanceType,
+      issuanceType: (isAdministrativeFreeScan(normalize(value.assessmentDefinitionId)) ? "complimentary" : normalize(value.issuanceType)) as AssessmentIssuanceType,
       commercialReference: normalize(value.commercialReference),
       reportVisibility: normalize(value.reportVisibility) as AssessmentReportVisibility,
     };
     const fields: Record<string, string> = {};
-    const scan = normalized.assessmentDefinitionId === "outdoor_sales_scan";
+    const scan = isAdministrativeFreeScan(normalized.assessmentDefinitionId);
     if (!["individual", "complimentary"].includes(normalized.recipientType)) fields.recipientType = "Select Individual or Complimentary.";
     if (normalized.participantName.length < 2 || normalized.participantName.length > 200) fields.participantName = "Participant name must be 2 to 200 characters.";
     if (!EMAIL_PATTERN.test(normalized.participantEmail) || normalized.participantEmail.length > 254) fields.participantEmail = "Enter a valid participant email.";
     if (!["offline-paid", "online-paid", "complimentary"].includes(normalized.issuanceType)) fields.issuanceType = "Select issuance type.";
     if (normalized.recipientType === "complimentary" && normalized.issuanceType !== "complimentary") fields.issuanceType = "Complimentary recipients must use Complimentary issuance.";
+    if (!scan && normalized.recipientType === "individual" && normalized.issuanceType === "complimentary") fields.issuanceType = "Use the Complimentary recipient option for complimentary access.";
     if (!["participant-only", "manager-only", "participant-and-manager", "admin-only"].includes(normalized.reportVisibility)) fields.reportVisibility = "Select report visibility.";
-    if (scan && normalized.reportVisibility === "admin-only") fields.reportVisibility = "Admin only is not available for Outdoor Sales Scan.";
+    if (!individualReportVisibilityAllowed(normalized.reportVisibility)) fields.reportVisibility = "Choose Participant only or Administrator only for a named link.";
     if (!normalized.commercialReference || normalized.commercialReference.length > 200) fields.commercialReference = "Commercial reference is required and must not exceed 200 characters.";
     try { definitionFor(normalized); } catch (error) { fields.assessmentDefinitionId = error instanceof Error ? error.message : "Assessment is not eligible."; }
     return Object.keys(fields).length
@@ -102,7 +108,7 @@ export const issueIndividualAssessmentAccessAction: AdminActionDefinition<IssueI
   },
   async dryRun(input, context) {
     const definition = definitionFor(input);
-    const fundingType = input.assessmentDefinitionId === "outdoor_sales_scan" || input.recipientType === "complimentary" ? "complimentary" : "paid";
+    const fundingType = input.issuanceType === "complimentary" ? "complimentary" : "paid";
     validateAssessmentIssuancePolicy({
       assessmentDefinition: { id: input.assessmentDefinitionId, version: input.assessmentDefinitionVersion },
       accessType: "individual",
@@ -133,7 +139,7 @@ export const issueIndividualAssessmentAccessAction: AdminActionDefinition<IssueI
   },
   async execute(input, context) {
     const definition = definitionFor(input);
-    const fundingType = input.assessmentDefinitionId === "outdoor_sales_scan" || input.recipientType === "complimentary" ? "complimentary" : "paid";
+    const fundingType = input.issuanceType === "complimentary" ? "complimentary" : "paid";
     const { data, error } = await database().rpc("issue_individual_assessment_access_admin_action", {
       p_request_id: context.requestId,
       p_assessment_id: input.assessmentDefinitionId,

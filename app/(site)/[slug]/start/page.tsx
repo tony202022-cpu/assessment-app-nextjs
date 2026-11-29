@@ -131,19 +131,6 @@ export default function StartPage() {
     setSubmitting(false);
   };
 
-  const handleGoogleLogin = async () => {
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: "google",
-      options: {
-        redirectTo: `${window.location.origin}/${slug}/instructions`,
-      },
-    });
-
-    if (error) {
-      toast.error(ar ? "فشل تسجيل الدخول عبر Google" : "Google sign-in failed");
-    }
-  };
-
   return (
     <div
       className="min-h-screen flex items-center justify-center px-6 bg-gradient-to-br from-[#1a5cff] via-[#2f7bff] to-[#3b82f6]"
@@ -159,17 +146,6 @@ export default function StartPage() {
             {ar ? "سجل الدخول للمتابعة" : "Sign in to continue"}
           </p>
         </div>
-
-        {/* Google Login */}
-        <Button
-          variant="outline"
-          onClick={handleGoogleLogin}
-          className="w-full bg-white text-slate-900 font-semibold hover:bg-white/90"
-        >
-          {ar ? "المتابعة باستخدام Google" : "Continue with Google"}
-        </Button>
-
-        <div className="text-center text-xs text-white/70">or</div>
 
         {/* Auth Form */}
         <div className="space-y-3">

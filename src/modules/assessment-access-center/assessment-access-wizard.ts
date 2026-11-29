@@ -128,7 +128,10 @@ export function validateAssessmentAccessWizardStep(
   if (step >= 4 && !ASSESSMENT_REPORT_VISIBILITIES.includes(state.reportVisibility as AssessmentReportVisibility)) {
     errors.reportVisibility = "Select who may view the report.";
   }
-  if (step >= 4 && freeCompanyScan && state.reportVisibility === "admin-only") {
+  if (step >= 4 && state.accessType !== "company" && ["manager-only", "participant-and-manager"].includes(state.reportVisibility)) {
+    errors.reportVisibility = "Named access does not have an authorized manager.";
+  }
+  if (step >= 4 && state.accessType === "company" && freeCompanyScan && state.reportVisibility === "admin-only") {
     errors.reportVisibility = "Free Scans support Participant only, Manager only, or Participant + Manager.";
   }
   return errors;

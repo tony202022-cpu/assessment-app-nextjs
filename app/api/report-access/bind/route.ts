@@ -48,6 +48,12 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Report access denied." }, { status: 403 });
   }
 
+  const { data: assessment, error: assessmentError } = await supabase
+    .from("assessments").select("status").eq("id", attempt.assessment_id).maybeSingle();
+  if (assessmentError || assessment?.status === "draft") {
+    return NextResponse.json({ error: "Report access denied." }, { status: 403 });
+  }
+
   const response = NextResponse.json({ authorized: true });
   response.cookies.set(
     PARTICIPANT_REPORT_ACCESS_COOKIE,

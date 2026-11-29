@@ -13,14 +13,24 @@ test("the primary report and Outdoor Sales Scan PDF use centralized authorizatio
   assert.match(scanPdf, /expectedAssessmentSlug: "outdoor-scan"/);
   const untouchedRoutes = [
     "../app/(site)/[slug]/premium-report/page.tsx",
-    "../app/(site)/[slug]/premium-pdf/route.ts",
     "../app/(site)/print-report/page.tsx",
-    "../app/reports/pdf/mri/[attemptId]/page.tsx",
     "../app/api/report-data/route.ts",
-    "../app/api/send-report/route.ts",
   ];
   for (const route of untouchedRoutes) {
     assert.doesNotMatch(readFileSync(new URL(route, import.meta.url), "utf8"), /ReportAuthorizationService/);
+  }
+});
+
+test("premium and legacy PDF routes delegate attempt authorization", () => {
+  for (const route of [
+    "../app/(site)/[slug]/premium-pdf/route.ts",
+    "../app/reports/pdf/mri/[attemptId]/page.tsx",
+    "../app/reports/pdf/[attemptId]-BACKUP/page.tsx",
+  ]) {
+    const source = readFileSync(new URL(route, import.meta.url), "utf8");
+    assert.match(source, /new ReportAuthorizationService\(\)\.authorizeAttemptAccess/);
+    assert.match(source, /purpose: "pdf"/);
+    assert.match(source, /if \(!access\.authorized\)/);
   }
 });
 

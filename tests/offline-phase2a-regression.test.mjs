@@ -96,9 +96,7 @@ test("unrelated legacy report surfaces are untouched while the Scan PDF is autho
   const excluded = [
     "app/(site)/premium-report",
     "app/(site)/premium-pdf",
-    "app/reports/pdf/mri",
     "app/print-report",
-    "app/api/report-data",
     "app/(site)/dashboard",
   ];
 

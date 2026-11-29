@@ -1,0 +1,27 @@
+diff --git a/src/modules/assessment-definition/assessment-registry.ts b/src/modules/assessment-definition/assessment-registry.ts
+index f79b7d3..42d6510 100644
+--- a/src/modules/assessment-definition/assessment-registry.ts
++++ b/src/modules/assessment-definition/assessment-registry.ts
+@@ -81,4 +81,22 @@ export class AssessmentRegistry {
+ export const assessmentRegistry = new AssessmentRegistry([
+   ...legacyProductionAssessmentDefinitions,
+   smeBusinessHealthAssessmentDefinition,
++  ...(process.env.NODE_ENV === "development" &&
++    process.env.FACTORY_E2E_LOCAL === "1" &&
++    process.env.NEXT_PUBLIC_SUPABASE_URL === "http://127.0.0.1:54321"
++    ? (["free", "paid"] as const).map((kind): AssessmentDefinition => ({
++        ...smeBusinessHealthAssessmentDefinition,
++        metadata: { ...smeBusinessHealthAssessmentDefinition.metadata, id: "factory_fixture_" + kind,
++          slug: "factory-fixture-" + kind, name: "Factory Fixture " + kind },
++        administrativeDelivery: { adapter: "shared-database-v1", funding: kind === "free" ? "free" : "premium",
++          individual: true, complimentary: true, company: false },
++        questionSource: { ...smeBusinessHealthAssessmentDefinition.questionSource, questionCount: 6, timeLimitMinutes: 5 },
++        report: { ...smeBusinessHealthAssessmentDefinition.report, definition: undefined },
++        competencyModel: { ...smeBusinessHealthAssessmentDefinition.competencyModel,
++          competencies: ["synthetic_alpha", "synthetic_beta"].map((id, order) => ({
++            id, order, reportKey: id, label: { en: order ? "Beta" : "Alpha", ar: order ? "بيتا" : "ألفا" },
++          })) },
++        pricing: kind === "free" ? { model: "free" } : { model: "fixed", individual: { currency: "AED", amountMinor: 100 } },
++      }))
++    : []),
+ ]);
