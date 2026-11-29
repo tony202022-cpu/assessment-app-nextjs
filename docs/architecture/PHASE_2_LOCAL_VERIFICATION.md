@@ -26,6 +26,17 @@ For new purchases, use one transaction for account resolution, issuance, and the
 
 ## Release and rollback gates
 
+Hosted staging database: `gqxioyjyssrahwctqfgf`. For localhost testing, set both Supabase URL variables to that project's HTTPS API URL and supply only its keys in the app process environment. Use a synthetic admin signing secret and `REPORT_EMAIL_LOCAL_TEST=1`; keep production SMTP values out of the process. Keep `REPORT_APP_ORIGIN` unset for loopback tests. For a future approved hosted staging deployment, set `REPORT_APP_ORIGIN` to the exact staging HTTPS origin, and unset `REPORT_EMAIL_LOCAL_TEST`. Leave the production default unchanged.
+
+Linux renderer verification uses `tests/integration/phase2-linux-arabic-pdf.mjs` with the installed locked dependencies and Chromium system libraries. Run it from the checkout in a Linux container with `--network none`. It injects a loopback fixture origin, exercises the real Arabic renderer and packaged Chromium, and asserts a PDF and Cairo font request. This is runtime compatibility evidence for Linux, not a Vercel deployment or a hosted browser test.
+
+Build the test image without including repository contents and mount the checkout read-only when running it:
+
+```powershell
+Get-Content -Raw tests/integration/phase2-linux-pdf.Dockerfile | docker build -t career-labs-pdf-linux:local -
+docker run --rm --network none --mount "type=bind,source=$((Get-Location).Path),target=/work,readonly" career-labs-pdf-linux:local
+```
+
 The email route sends only to a verified participant address. Its link carries an attempt ID and optional locale and asks the participant to sign in. The existing bind endpoint issues browser proof only for the owner and the report rechecks visibility. Password and local Supabase magic-link recovery passed in fresh Chromium contexts. Google continuation uses the existing provider; a Google-enabled staging environment is required for a complete provider test. Apply the reviewed `20261129010626_report_email_throttle.sql` migration before the new app if approved. It atomically caps delivery reservations at three per participant per 15-minute window. Validate the three role grants with the local procedure before rollout. Rolling back application code can leave the additive table and function in place.
 
 The SME premium PDF and both legacy MRI print surfaces check the shared report authorization service before reading the full attempt. The English download retains its PDFMake template. The Arabic SME download prints the authorized Arabic HTML report. The renderer rejects redirects, disables browser JavaScript, and limits asset requests to application styles and fonts. It requires the authorized Arabic report marker before generating a PDF. Local testing uses the installed browser. Hosted deployment must verify the traced Chromium binary and same-origin rendering from the production runtime.
