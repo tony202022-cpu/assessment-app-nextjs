@@ -1,7 +1,7 @@
 // FILE: app/(site)/[slug]/report/page.tsx
 import "server-only";
-import ArabicSalesManagerMriTitle from "@/components/ArabicSalesManagerMriTitle";
 import EmailReportButton from "@/components/EmailReportButton";
+import ArabicSalesManagerMriTitle from "@/components/ArabicSalesManagerMriTitle";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
@@ -3235,7 +3235,8 @@ export default async function ReportPage({ params, searchParams }: PageProps) {
 
 <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-3 w-full lg:w-auto">
 
-  <EmailReportButton arabic={businessHealth && ar} />
+  {authorization.actor.type === "participant" && authorization.attempt.userId &&
+    authorization.attempt.completedAt && <EmailReportButton attemptId={attemptId} slug={slug} arabic={ar} />}
 
   {!outdoorSalesScan && (
     <Link

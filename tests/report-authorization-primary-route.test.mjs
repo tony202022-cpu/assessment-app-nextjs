@@ -17,7 +17,6 @@ test("the primary report and Outdoor Sales Scan PDF use centralized authorizatio
     "../app/(site)/print-report/page.tsx",
     "../app/reports/pdf/mri/[attemptId]/page.tsx",
     "../app/api/report-data/route.ts",
-    "../app/api/send-report/route.ts",
   ];
   for (const route of untouchedRoutes) {
     assert.doesNotMatch(readFileSync(new URL(route, import.meta.url), "utf8"), /ReportAuthorizationService/);
