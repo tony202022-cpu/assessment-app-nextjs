@@ -1,9 +1,4 @@
 {
-  "git": {
-    "deploymentEnabled": {
-      "codex/administration-factory-release": false
-    }
-  },
   "functions": {
     "app/api/**/route.ts": {
       "memory": 1024,
