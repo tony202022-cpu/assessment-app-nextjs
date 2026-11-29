@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][string]$Stack, [switch]$PrintOnly, [switch]$CreditOnly, [switch]$DraftOnly, [switch]$ExpiryOnly, [switch]$VisibilityOnly)
+param([Parameter(Mandatory)][string]$Stack, [switch]$PrintOnly, [switch]$CreditOnly, [switch]$DraftOnly, [switch]$ExpiryOnly, [switch]$VisibilityOnly, [switch]$FactoryOnly)
 $ErrorActionPreference = 'Stop'
 $Stack = (Resolve-Path -LiteralPath $Stack).Path
 if (Test-Path (Join-Path $Stack 'supabase/.temp/project-ref')) { throw 'The stack is linked.' }
@@ -25,7 +25,9 @@ if (-not $env:PHASE2_BROWSER_PATH) {
 }
 $next = node -p "require.resolve('next/dist/bin/next')"
 if ($LASTEXITCODE -or -not $next) { throw 'Next.js is unavailable.' }
-$server = Start-Process node -ArgumentList ('"' + $next + '"'),'start','--hostname','127.0.0.1','--port','3000' -WindowStyle Hidden -PassThru
+$command = if ($FactoryOnly) { 'dev' } else { 'start' }
+if ($FactoryOnly) { $env:FACTORY_E2E_LOCAL = '1' }
+$server = Start-Process node -ArgumentList ('"' + $next + '"'),$command,'--hostname','127.0.0.1','--port','3000' -WindowStyle Hidden -PassThru
 try {
   $ready = $false
   for ($i=0; $i -lt 25; $i++) {
@@ -36,7 +38,9 @@ try {
     } catch { Start-Sleep -Seconds 1 }
   }
   if (-not $ready) { throw 'Local app not ready. Build with loopback Supabase settings first.' }
-  if ($VisibilityOnly) {
+  if ($FactoryOnly) {
+    node tests/e2e/factory-browser-acceptance.mjs
+  } elseif ($VisibilityOnly) {
     node tests/e2e/administration-visibility-acceptance.mjs
   } elseif ($ExpiryOnly) {
     node tests/e2e/administration-expiry-acceptance.mjs
