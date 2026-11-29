@@ -56,6 +56,14 @@ Inventory addition: apply `20261129082349_registered_administrative_delivery.sql
 
 Verification: the registered-delivery integration test activates a synthetic free and paid assessment only inside a transaction, checks that the draft grant is denied, then issues and redeems each through the installed RPCs. It rolls back all rows. Chromium verified that draft landing, login, instructions, and quiz URLs reject both draft fixture types. Neither check proves a complete new-assessment browser lifecycle through question delivery, scoring and report display. Keep that lifecycle and the four-policy browser matrix as release gates.
 
+## Latest browser acceptance evidence
+
+- `-VisibilityOnly`: all four report visibility policies passed for a participant, the assigned manager, a wrong manager, an anonymous browser, and an administrator with `reports.read`. The administration participant detail displayed the unstarted attempt, then completion and the participant identity after a synthetic completion was persisted. This is an administrative status-rendering and report-authorization test, not a scoring test.
+- `-DraftOnly`: for two draft types, Chromium checked landing, login, instructions, quiz, results, HTML report and premium PDF entry. With an authenticated owner, a synthetic draft attempt ID and an unused access token, start returned 404 and report binding returned 403 without consuming the token. All fixture data for this check is removed by exact ID.
+- The two **new** active fixtures still require browser verification from the administrator wizard through scored completion and reports. No fixture definition or local activation setting is part of the shipped registry. Retain the rollout hold until both journeys pass.
+
+These checks require no additional migration. For the complete rollout use the migration inventory above, including the versioned administrative registration migration. On rollback of this acceptance change, restore the prior build; no data reversal is needed. If rolling back administrative registration itself, first restore the compatible named-issuance RPC and its role grants, without deleting existing access, attempts, or audit history.
+
 ## Commercial payment mapping
 
 Record the provider, exact subscribed event types, successful-payment predicate, permitted payment-link or price IDs, assessment ID and version, locale, currency, amount, entitlement shape, entry URL, and report visibility. Keep environment-specific IDs and secrets in the integration configuration. Resolve the mapping server-side from a verified event.
