@@ -16,6 +16,19 @@ export function administrativeEligibility(definition: Readonly<AssessmentDefinit
       funding: freeScans.has(definition.metadata.id) ? "free" as const : "premium" as const,
     };
   }
+  const registration = definition.administrativeDelivery;
+  if (registration?.adapter === "shared-database-v1" &&
+      definition.questionSource.providerId === "legacy.supabase.questions" &&
+      definition.scoringStrategy.providerId === "legacy.actions.submitQuiz" &&
+      (registration.funding === "free" || registration.funding === "premium")) {
+    return {
+      individual: registration.individual === true,
+      complimentary: registration.complimentary === true,
+      // Neutral-wallet corporate delivery currently exists only for the two Scans.
+      company: registration.company === true && registration.funding === "premium",
+      funding: registration.funding,
+    };
+  }
   // New definitions must opt into this policy explicitly rather than inheriting
   // administrative sales permission from a public price or checkout setting.
   return { individual: false, complimentary: false, company: false, funding: null };

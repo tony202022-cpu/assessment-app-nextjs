@@ -25,6 +25,13 @@ export type AssessmentScoringStrategy = {
 };
 
 export type AssessmentDefinition = {
+  administrativeDelivery?: {
+    funding: "free" | "premium";
+    individual: boolean;
+    complimentary: boolean;
+    company: boolean;
+    adapter: "shared-database-v1";
+  };
   metadata: AssessmentMetadata;
   capabilities: AssessmentCapabilities;
   audience: AssessmentAudience;

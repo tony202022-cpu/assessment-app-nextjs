@@ -51,7 +51,7 @@ test("operation ID serializes retries and returns the original issuance", () => 
 test("current company definitions use separate administrative eligibility", () => {
   assert.match(page, /administrativeEligibility\(definition\)/);
   assert.match(action, /administrativeEligibility\(definition\)\.company/);
-  assert.match(action, /CURRENT_COMPANY_ADAPTER_DEFINITION/);
+  assert.doesNotMatch(action, /CURRENT_COMPANY_ADAPTER_DEFINITION/);
   assert.match(migration, /p_assessment_definition_id <> 'outdoor_sales_mri'/);
 });
 

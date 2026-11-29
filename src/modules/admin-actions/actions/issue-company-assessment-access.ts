@@ -44,7 +44,6 @@ export type IssueCompanyAssessmentAccessOutput = {
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const FREE_COMPANY_SCAN_IDS = new Set(["outdoor_sales_scan", "sales_manager_scan"]);
-const CURRENT_COMPANY_ADAPTER_DEFINITIONS = new Set(["outdoor_sales_mri", "outdoor_sales_scan", "sales_manager_scan"]);
 
 function isFreeCompanyScan(id: string) {
   return FREE_COMPANY_SCAN_IDS.has(id);
@@ -68,9 +67,6 @@ function currentEligibleDefinition(id: string, version: string) {
   }
   if (!administrativeEligibility(definition).company) {
     throw new AdminActionError("ASSESSMENT_NOT_ELIGIBLE", "Administrative company issuance is not available.");
-  }
-  if (!CURRENT_COMPANY_ADAPTER_DEFINITIONS.has(definition.metadata.id)) {
-    throw new AdminActionError("ASSESSMENT_NOT_ELIGIBLE", "This assessment is not connected to the production company activation adapter.");
   }
   return definition;
 }

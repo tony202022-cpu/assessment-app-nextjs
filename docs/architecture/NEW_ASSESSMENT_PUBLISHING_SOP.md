@@ -48,6 +48,14 @@ Migration inventory for an eventual approved rollout: verify the installed gover
 
 Once the hold is lifted, verify migration order and browser gates on isolated staging, record the previous app artifact plus RPC definitions and grants, then obtain approval before any production rollout. For rollback, stop new admin issuance during the rollback window, restore the preceding app artifact, and restore the captured compatible RPC definitions and grants if required. Do not delete issued entitlements, credit/administrative audit history, or customer attempts. Keep the accepted Package A and B refs separate.
 
+## Versioned administrative registration
+
+The company action no longer has a second assessment-ID allowlist. Future definitions opt in with `administrativeDelivery` (adapter `shared-database-v1`, funding, and named/complimentary/company capabilities); the shared database question and scoring providers must match. Register a matching assessment ID and definition version in the service-owned `assessment_admin_delivery` table. Do not update the public price or checkout flags to configure manual issuance. Corporate complimentary and paid credit delivery use the same wallet architecture; generic zero-credit corporate delivery for future free assessments is not yet registered. Verify each report adapter and audience against the actual rendered report before enabling it.
+
+Inventory addition: apply `20261129082349_registered_administrative_delivery.sql` after `20261129061427_administrative_individual_eligibility.sql`. This creates the private-to-browser-roles registration table and updates the named issuance RPC. For rollback restore the prior RPC definition and ACLs before removing any dependency on the registration table; retain issuance, balances, attempts, and audit history. The table can be left in place for recovery.
+
+Verification: the registered-delivery integration test activates a synthetic free and paid assessment only inside a transaction, checks that the draft grant is denied, then issues and redeems each through the installed RPCs. It rolls back all rows. Chromium verified that draft landing, login, instructions, and quiz URLs reject both draft fixture types. Neither check proves a complete new-assessment browser lifecycle through question delivery, scoring and report display. Keep that lifecycle and the four-policy browser matrix as release gates.
+
 ## Commercial payment mapping
 
 Record the provider, exact subscribed event types, successful-payment predicate, permitted payment-link or price IDs, assessment ID and version, locale, currency, amount, entitlement shape, entry URL, and report visibility. Keep environment-specific IDs and secrets in the integration configuration. Resolve the mapping server-side from a verified event.

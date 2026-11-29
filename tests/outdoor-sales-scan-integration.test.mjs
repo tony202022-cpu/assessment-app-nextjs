@@ -25,7 +25,7 @@ test("public Scan supports English and Arabic without company credit", () => {
 test("Sales Manager Scan is a free bilingual company assessment without MRI changes", () => {
   assert.match(definition, /id: "sales_manager_scan"[\s\S]+slug: "sales-manager-scan"[\s\S]+managerDashboard: true[\s\S]+pricing: \{ model: "free" \}/);
   assert.match(definition, /id: "sales_manager_mri"[\s\S]+pricing: \{ model: "package"/);
-  assert.match(companyAction, /CURRENT_COMPANY_ADAPTER_DEFINITIONS = new Set\(\["outdoor_sales_mri", "outdoor_sales_scan", "sales_manager_scan"\]\)/);
+  assert.match(companyAction, /administrativeEligibility\(definition\)\.company/);
   assert.match(startRoute, /\["sales-manager-scan", "sales_manager_scan"\]/);
 });
 
