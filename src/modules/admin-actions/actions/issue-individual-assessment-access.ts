@@ -40,10 +40,13 @@ function definitionFor(input: IssueIndividualAssessmentAccessInput) {
   if (!definition || definition.metadata.version !== input.assessmentDefinitionVersion) {
     throw new AdminActionError("ASSESSMENT_NOT_ELIGIBLE", "Select the current published assessment version.");
   }
+  if (!definition.capabilities.individualAvailability) {
+    throw new AdminActionError("ASSESSMENT_NOT_ELIGIBLE", "Direct individual access is not enabled for this assessment.");
+  }
   if (input.recipientType === "complimentary" && !definition.capabilities.complimentaryAccess) {
     throw new AdminActionError("ASSESSMENT_NOT_ELIGIBLE", "Complimentary access is not enabled for this assessment.");
   }
-  if (definition.metadata.id !== "outdoor_sales_scan" && input.recipientType !== "complimentary") {
+  if (definition.pricing.model === "free" && input.issuanceType !== "complimentary") {
     throw new AdminActionError("ASSESSMENT_NOT_ELIGIBLE", "Paid direct issuance is not enabled through this action.");
   }
   return definition;
@@ -58,7 +61,7 @@ function database() {
 export const issueIndividualAssessmentAccessAction: AdminActionDefinition<IssueIndividualAssessmentAccessInput, IssueIndividualAssessmentAccessOutput> = {
   id: "assessment-access.individual.issue",
   title: "Issue Individual Assessment Access",
-  description: "Issue one governed complimentary link through the existing access-token architecture.",
+  description: "Issue one governed named link through the existing access-token architecture.",
   permission: { anyOf: ["assessment-access.individual.issue"] },
   confirmation: {
     level: "dangerous",
@@ -92,6 +95,7 @@ export const issueIndividualAssessmentAccessAction: AdminActionDefinition<IssueI
     if (!EMAIL_PATTERN.test(normalized.participantEmail) || normalized.participantEmail.length > 254) fields.participantEmail = "Enter a valid participant email.";
     if (!["offline-paid", "online-paid", "complimentary"].includes(normalized.issuanceType)) fields.issuanceType = "Select issuance type.";
     if (normalized.recipientType === "complimentary" && normalized.issuanceType !== "complimentary") fields.issuanceType = "Complimentary recipients must use Complimentary issuance.";
+    if (!scan && normalized.recipientType === "individual" && normalized.issuanceType === "complimentary") fields.issuanceType = "Use the Complimentary recipient option for complimentary access.";
     if (!["participant-only", "manager-only", "participant-and-manager", "admin-only"].includes(normalized.reportVisibility)) fields.reportVisibility = "Select report visibility.";
     if (scan && normalized.reportVisibility === "admin-only") fields.reportVisibility = "Admin only is not available for Outdoor Sales Scan.";
     if (!normalized.commercialReference || normalized.commercialReference.length > 200) fields.commercialReference = "Commercial reference is required and must not exceed 200 characters.";

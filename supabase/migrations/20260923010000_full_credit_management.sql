@@ -29,8 +29,8 @@ declare
   v_company public.companies%rowtype;
   v_existing_audit public.admin_action_audit%rowtype;
   v_action_id text;
-  v_reason text := pg_catalog.btrim(pg_catalog.coalesce(p_reason, ''));
-  v_internal_note text := pg_catalog.btrim(pg_catalog.coalesce(p_internal_note, ''));
+  v_reason text := pg_catalog.btrim(coalesce(p_reason, ''));
+  v_internal_note text := pg_catalog.btrim(coalesce(p_internal_note, ''));
   v_request_id text;
   v_new_package_size integer;
   v_new_balance integer;
@@ -47,8 +47,8 @@ begin
   if p_amount is null or p_amount <= 0 then
     raise exception using errcode = '22023', message = 'invalid_credit_amount';
   end if;
-  if pg_catalog.btrim(pg_catalog.coalesce(p_administrator_id, '')) = ''
-     or pg_catalog.btrim(pg_catalog.coalesce(p_administrator_role, '')) = '' then
+  if pg_catalog.btrim(coalesce(p_administrator_id, '')) = ''
+     or pg_catalog.btrim(coalesce(p_administrator_role, '')) = '' then
     raise exception using errcode = '42501', message = 'administrator_required';
   end if;
   if v_reason = '' or pg_catalog.length(v_reason) > 500 then
@@ -86,9 +86,9 @@ begin
        or v_existing_audit.company_id is distinct from v_company.id
        or v_existing_audit.administrator_id is distinct from p_administrator_id
        or v_existing_audit.administrator_role is distinct from p_administrator_role
-       or pg_catalog.btrim(pg_catalog.coalesce(v_existing_audit.reason, '')) is distinct from v_reason
-       or pg_catalog.coalesce((v_existing_audit.metadata ->> 'amount')::integer, -1) is distinct from p_amount
-       or pg_catalog.coalesce(v_existing_audit.metadata ->> 'internalNote', '') is distinct from v_internal_note
+       or pg_catalog.btrim(coalesce(v_existing_audit.reason, '')) is distinct from v_reason
+       or coalesce((v_existing_audit.metadata ->> 'amount')::integer, -1) is distinct from p_amount
+       or coalesce(v_existing_audit.metadata ->> 'internalNote', '') is distinct from v_internal_note
        or v_existing_audit.old_balance is null
        or v_existing_audit.new_balance is null
        or (v_existing_audit.metadata ->> 'oldAllocation') is null
@@ -98,7 +98,7 @@ begin
 
     return query select
       v_existing_audit.company_id,
-      pg_catalog.coalesce(v_existing_audit.metadata ->> 'companyName', v_company.name),
+      coalesce(v_existing_audit.metadata ->> 'companyName', v_company.name),
       v_existing_audit.action_id,
       (v_existing_audit.metadata ->> 'amount')::integer,
       (v_existing_audit.metadata ->> 'oldAllocation')::integer,

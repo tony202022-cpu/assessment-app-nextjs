@@ -8,6 +8,7 @@ DECLARE
   credential text := gen_random_uuid()::text;
   issued record;
   retried record;
+  mode text;
 BEGIN
   INSERT INTO public.companies(name, manager_name, billing_email, package_size, credits_balance, manager_token)
     VALUES ('Synthetic Phase 2', 'Test Manager', billing, 5, 4, credential)
@@ -48,5 +49,27 @@ BEGIN
   EXCEPTION WHEN raise_exception THEN
     IF SQLERRM <> 'duplicate_company' THEN RAISE; END IF;
   END;
+
+  SELECT * INTO STRICT issued FROM public.issue_company_assessment_access_admin_action(
+    request || '-gift', company, 'outdoor_sales_mri', '1.0.0', 'Synthetic Phase 2',
+    'Test Manager', billing, 3, 'participant-and-manager', request || '-gift',
+    'complimentary', 'participant-choice', NULL, 'fixture-admin', 'administrator'
+  );
+  IF issued.audit_id IS NULL OR issued.manager_token IS DISTINCT FROM credential
+     OR (SELECT credits_balance FROM public.companies WHERE id = company) <> 9
+  THEN RAISE EXCEPTION 'Complimentary top-up did not preserve company or add credits'; END IF;
+
+  FOREACH mode IN ARRAY ARRAY['offline-paid','complimentary'] LOOP
+    SELECT * INTO STRICT issued FROM public.issue_company_assessment_access_admin_action(
+      request || '-new-' || mode, NULL::uuid, 'outdoor_sales_mri', '1.0.0',
+      'Synthetic New ' || mode, 'Test Manager', request || mode || '@example.invalid',
+      2, 'manager-only', request || '-new-' || mode, mode, 'participant-choice', NULL,
+      'fixture-admin', 'administrator'
+    );
+    IF issued.company_id IS NULL OR issued.audit_id IS NULL
+       OR issued.manager_token IS NULL OR issued.employee_token IS NULL
+       OR (SELECT credits_balance FROM public.companies WHERE id = issued.company_id) <> 2
+    THEN RAISE EXCEPTION 'New company issuance invariant failed for %', mode; END IF;
+  END LOOP;
 END $$;
 ROLLBACK;

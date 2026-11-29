@@ -5,11 +5,28 @@
 3. Validate the draft in a private `AssessmentRegistry`. Confirm duplicate IDs/versions and conflicting slugs are rejected and the draft does not appear in `listCurrent()` or `findCurrentBySlug()`. The free and fixed-price fixtures in `tests/assessment-definition-engine.test.mjs` exercise this gate.
 4. In isolated Supabase, add synthetic `assessments` and `questions` rows. Verify their assessment ID, canonical slug, status, capability flags, question count, competency keys and weights against the definition. Leave any production data registration for the separately approved release. Database-backed routes need a separate active-status check because registry draft protection applies only to registry callers.
 5. Trace provider compatibility before enabling access. The existing questions provider and `src/lib/actions.ts` scoring service are reusable candidates. Verify their inputs and outputs in both languages. Where report content or rendering requires an assessment-specific adapter, register it against the existing report engine contract and test the primary and PDF paths. Check for remaining variant checks in the dynamic assessment routes and administrative issuance actions.
-6. For a free assessment verify authorized start, submission, scoring and report rendering. For a paid assessment test a verified payment event and replay through the actual fulfillment integration, verify an entitlement is created exactly once, then test permitted and prohibited report actors. Registry pricing alone establishes no payment fulfillment.
+6. Verify manual distribution separately from automated payment. For a free assessment use a synthetic administrator-issued complimentary link. For a paid assessment configure a paid individual price and explicit individual eligibility, then use Offline Paid with a synthetic invoice reference. Verify preview and confirmation, email binding, expiry and single use, authorized start, question delivery, submission, scoring and the expected report for each permitted and prohibited actor. Keep both fixtures unpublished; a private registry test or an isolated active database row alone does not prove this lifecycle. Registry pricing alone establishes no payment fulfillment.
 7. Pass the bilingual journey, report visibility, credit, legacy-report and draft publication regressions in the isolated stack. Review the proposed database changes and previous-version compatibility. Publish the registry definition and activate its database registration only in the approved release.
 8. Preserve the prior deployment and existing definition versions. If publication fails, pause new issuance or acquisition for the new assessment, retain attempts and entitlements, and restore the previous compatible deployment under the approved rollback plan.
 
 Status: registry-level draft, pricing, bilingual and collision checks are automated. Full new-assessment execution and simulated external payment fulfillment remain release gates.
+
+## Administration access matrix
+
+This records the current Assessment Access Center rules and isolated database flags, not a change to historical customer access. The company option requires both corporate availability and a manager dashboard; a database complimentary flag alone is not enough for a named link.
+
+| Assessment | Named administrator access | Governed company wizard |
+| --- | --- | --- |
+| Outdoor Sales Scan | Free named link | Free company Scan |
+| Sales Manager Leadership Scan | Not enabled | Free company Scan |
+| Advanced Outdoor Sales MRI | Direct named access not enabled | Paid or complimentary company credits |
+| Advanced Sales Manager MRI | Direct named access not enabled | Not exposed: manager dashboard capability is disabled |
+| Client Acquisition Standard | Direct named access not enabled | Not exposed: manager dashboard capability is disabled |
+| SME Business Health MRI | Complimentary named link; definition is priced as free | Not exposed: corporate and manager capabilities are disabled |
+
+The individual action no longer has a Scan-only paid issuance gate. For a future published paid definition, explicitly enable individual access in the registry and database, then verify the governed issuance and redemption paths. There is no existing registry definition configured for both paid pricing and named individual access. Do not relabel SME as paid or enable direct access or a manager dashboard for another existing assessment without an explicit product decision and a verified journey.
+
+For offline company payment recording, choose Offline Paid and enter the invoice or receipt in Commercial Reference. This records the operator's reference against issuance; it is not payment processing or reconciliation. Complimentary credits use Complimentary and a separate approval reference. For credit administration, use add/remove for balance changes and restore for a specific consumed attempt; retain the audit and transaction history. The add/remove migration must be verified before release. If an environment already recorded the defective migration, use a separately reviewed corrective migration rather than assuming a file edit will replay.
 
 ## Commercial payment mapping
 
