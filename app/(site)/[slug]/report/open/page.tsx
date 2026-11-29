@@ -48,13 +48,6 @@ function OpenReport() {
           const redirectTo = new URL(window.location.pathname, window.location.origin);
           redirectTo.searchParams.set("attemptId", attemptId);
           if (arabic) redirectTo.searchParams.set("lang", "ar");
-          if (submitter?.value === "google") {
-            const { error } = await supabase.auth.signInWithOAuth({
-              provider: "google", options: { redirectTo: redirectTo.href },
-            });
-            if (error) throw error;
-            return;
-          }
           if (submitter?.value === "email-link") {
             const { error } = await supabase.auth.signInWithOtp({
               email: String(form.get("email") || ""),
@@ -88,7 +81,6 @@ function OpenReport() {
         <div className="flex flex-wrap gap-4">
           <button formNoValidate value="session" disabled={busy}>{arabic ? "متابعة بحسابك الحالي" : "Continue with signed-in account"}</button>
           <button formNoValidate value="email-link" disabled={busy}>{arabic ? "أرسل رابط تسجيل الدخول" : "Send a sign-in link"}</button>
-          <button formNoValidate value="google" disabled={busy}>{arabic ? "تابع باستخدام Google" : "Continue with Google"}</button>
         </div>
         {sent && <p role="status">{arabic ? "تحقق من بريدك الإلكتروني." : "Check your email for the sign-in link."}</p>}
         {failed && <p role="alert">{arabic ? "تعذّر فتح التقرير بهذا الحساب." : "This account could not open the report."}</p>}

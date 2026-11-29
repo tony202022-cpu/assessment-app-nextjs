@@ -273,6 +273,7 @@ try {
     });
     // localhost is the runner's canonical origin; keep the mailed path/query.
     await fresh.goto(origin + link.pathname + link.search, { waitUntil: "networkidle2" });
+    assert.doesNotMatch(await fresh.evaluate(() => document.body.innerText), /Google/i);
     await fresh.type('[name="email"]', recipient);
     await fresh.type('[name="password"]', password);
     await fresh.click("form button");
