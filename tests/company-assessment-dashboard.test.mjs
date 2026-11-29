@@ -62,6 +62,7 @@ test("Scan manager dashboard filters by company and assessment and exposes autho
   assert.deepEqual(result.data.credits, { allocated: 10, used: 1, remaining: 9 });
   assert.equal(result.data.capacityKind, "tracking");
   assert.equal(result.data.participants[0].status, "completed");
+  assert.equal(result.data.participants[0].percentage, 82);
   assert.match(result.data.participants[0].reportPath, /managerToken=valid-manager/);
   assert.deepEqual(calls.attempts, [["company-1", "outdoor_sales_scan"]]);
 });
@@ -75,6 +76,7 @@ test("invalid manager, inactive access, and restricted reports fail closed", asy
   const result = await loadDashboard({ managerToken: "valid-manager", assessmentSlug: "outdoor-sales-scan" }, restricted.dependencies);
   assert.equal(result.ok, true);
   assert.equal(result.data.participants[0].reportPath, null);
+  assert.equal(result.data.participants[0].percentage, null);
 });
 
 test("Sales Manager Scan uses the same tracking dashboard and assessment scope", async () => {

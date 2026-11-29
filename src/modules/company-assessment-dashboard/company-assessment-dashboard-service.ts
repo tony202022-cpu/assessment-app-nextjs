@@ -138,7 +138,7 @@ export async function loadCompanyAssessmentDashboard(
         createdAt: attempt.created_at,
         startedAt: attempt.created_at,
         completedAt: attempt.completed_at,
-        percentage: scoreSupported && status === "completed" && attempt.total_percentage != null ? Number(attempt.total_percentage) : null,
+        percentage: reportAllowed && scoreSupported && attempt.total_percentage != null ? Number(attempt.total_percentage) : null,
         reportPath: reportAllowed ? `/${definition.metadata.slug}/report?attemptId=${encodeURIComponent(attempt.id)}&managerToken=${encodeURIComponent(managerToken)}` : null,
       };
     }));

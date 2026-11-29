@@ -28,6 +28,12 @@ The individual action no longer has a Scan-only paid issuance gate. For a future
 
 For offline company payment recording, choose Offline Paid and enter the invoice or receipt in Commercial Reference. This records the operator's reference against issuance; it is not payment processing or reconciliation. Complimentary credits use Complimentary and a separate approval reference. For credit administration, use add/remove for balance changes and restore for a specific consumed attempt; retain the audit and transaction history. The add/remove migration must be verified before release. If an environment already recorded the defective migration, use a separately reviewed corrective migration rather than assuming a file edit will replay.
 
+## Approved target, not yet enabled
+
+Both Scans should support individual and corporate free access. All four MRIs should support administrator-issued individual and corporate paid or complimentary access, including new and existing company credits. Treat administrative eligibility as separate from published pricing, public checkout, and storefront copy. Only enable an admin access model after its entitlement, credit behavior, and report audiences work in the isolated end-to-end journey.
+
+SME's original definition in `f44ac98` declares a zero-AED individual price and participant-only report adapter. The later governed-access alignment changed individual database eligibility, not the definition's pricing. This explains the classification in code, but does not establish why the original author chose it. Preserve that public configuration. A corporate SME launch also needs manager report compatibility and must not use the dashboard's public-price-derived tracking mode to display a credit wallet. A named individual entitlement has no company or manager; manager-only visibility requires an actual manager relationship and should not silently produce an unusable report link.
+
 ## Commercial payment mapping
 
 Record the provider, exact subscribed event types, successful-payment predicate, permitted payment-link or price IDs, assessment ID and version, locale, currency, amount, entitlement shape, entry URL, and report visibility. Keep environment-specific IDs and secrets in the integration configuration. Resolve the mapping server-side from a verified event.
