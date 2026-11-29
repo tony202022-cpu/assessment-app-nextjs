@@ -80,6 +80,27 @@ test("production assessment capabilities preserve the approved paid, company, an
   assert.equal(outdoorScan.capabilities.complimentaryAccess, true);
 });
 
+test("free and paid bilingual drafts coexist with current products in a private registry", () => {
+  const baseline = assessmentRegistry.listCurrent();
+  const registry = new AssessmentRegistry(baseline);
+  const free = definition();
+  const paid = definition({
+    metadata: { ...free.metadata, id: "test_paid_assessment", slug: "test-paid-assessment" },
+    pricing: { model: "fixed", individual: { currency: "AUD", amountMinor: 1000 } },
+  });
+  for (const draft of [free, paid]) {
+    registry.register(draft);
+    const { id, version, slug } = draft.metadata;
+    assert.equal(registry.require(id, version).localization.locales.ar.direction, "rtl");
+    assert.equal(registry.findCurrentBySlug(slug), undefined);
+  }
+  assert.deepEqual(registry.listCurrent(), baseline);
+  assert.throws(() => registry.register({
+    ...paid, metadata: { ...paid.metadata, id: "test_slug_collision", slug: free.metadata.slug },
+  }), /Duplicate assessment slug/);
+  assert.equal(registry.require(baseline[0].metadata.id, baseline[0].metadata.version).metadata.slug, baseline[0].metadata.slug);
+});
+
 test("loader accepts and freezes a complete canonical definition", () => {
   const loaded = new AssessmentLoader().load(definition());
   assert.equal(loaded.metadata.slug, "test-capability-assessment");

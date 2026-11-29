@@ -40,11 +40,11 @@ function definitionFor(input: IssueIndividualAssessmentAccessInput) {
   if (!definition || definition.metadata.version !== input.assessmentDefinitionVersion) {
     throw new AdminActionError("ASSESSMENT_NOT_ELIGIBLE", "Select the current published assessment version.");
   }
-  if (definition.metadata.id !== "outdoor_sales_scan" || !definition.capabilities.individualAvailability) {
-    throw new AdminActionError("ASSESSMENT_NOT_ELIGIBLE", "This direct issuance path is limited to Outdoor Sales Scan.");
-  }
   if (input.recipientType === "complimentary" && !definition.capabilities.complimentaryAccess) {
     throw new AdminActionError("ASSESSMENT_NOT_ELIGIBLE", "Complimentary access is not enabled for this assessment.");
+  }
+  if (definition.metadata.id !== "outdoor_sales_scan" && input.recipientType !== "complimentary") {
+    throw new AdminActionError("ASSESSMENT_NOT_ELIGIBLE", "Paid direct issuance is not enabled through this action.");
   }
   return definition;
 }
@@ -58,7 +58,7 @@ function database() {
 export const issueIndividualAssessmentAccessAction: AdminActionDefinition<IssueIndividualAssessmentAccessInput, IssueIndividualAssessmentAccessOutput> = {
   id: "assessment-access.individual.issue",
   title: "Issue Individual Assessment Access",
-  description: "Issue one governed direct Outdoor Sales Scan link through the existing access-token architecture.",
+  description: "Issue one governed complimentary link through the existing access-token architecture.",
   permission: { anyOf: ["assessment-access.individual.issue"] },
   confirmation: {
     level: "dangerous",
