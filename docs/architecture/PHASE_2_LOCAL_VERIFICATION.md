@@ -14,6 +14,8 @@ Operational audit observation: the approved schema export used Supabase's tempor
 
 ## Browser verification
 
+After building with loopback Supabase settings, run `tests/e2e/run-phase2-local.ps1 -Stack <local-stack>` from the isolated checkout. The runner rejects a linked stack and an unexpected dotenv file and starts the production build on loopback with synthetic admin credentials. Set `PHASE2_LOCALE=ar` before running for the Arabic participant journey. The browser test exercises new-company issuance, existing-company top-ups, and SME complimentary access through a named participant. Its SME question bank is synthetic and does not establish production bank parity. The PDF check prints the authorized HTML report using Chromium and does not call an application PDF route.
+
 In the same isolated app environment, set `ADMIN_ACTIVATION_SECRET` to a synthetic value, `ADMIN_ACTION_ACTOR_ID` to a test-only actor, and grant that actor `assessment-access.company.issue` through `ADMIN_ACTION_CAPABILITIES`. Set `PHASE2_BROWSER_PATH` to the installed Chromium or Edge executable. Run `node tests/e2e/phase2-existing-company.mjs` against localhost:3000. The test creates a uniquely named synthetic company, blocks browser requests to external origins, and leaves the synthetic issuance records available for inspection. It verified the five-stage existing-company wizard, both preview and execution requests, the selected company ID, zero and positive top-ups, and manager-token preservation. The API route previously discarded the existing company ID before action validation.
 
 ## Proposed legacy payment recovery
@@ -24,6 +26,8 @@ For new purchases, use one transaction for account resolution, issuance, and the
 
 ## Release and rollback gates
 
-The email route sends only to a verified participant address. Links rely on existing report authorization, including the same-browser participant proof. Cross-device opening and manager delivery require a separately verified authorization flow. The per-account limit is process-local. Verify a shared throttle under the deployment topology before commercial release.
+The email route sends only to a verified participant address. Links rely on existing report authorization, including the same-browser participant proof. Cross-device opening and manager delivery require a separately verified authorization flow. The per-account limit is process-local. Verify a shared throttle under the deployment topology before commercial release. The branch also changes report email for existing buyers, so publishing the branch as-is is not an isolated administration rollout.
+
+Chromium print generation does not validate the standalone PDF download routes. The SME premium PDF route currently returns 501 for Arabic and reads attempts with a privileged client without the primary HTML report's authorization check. PDF download scope and access enforcement need an explicit release gate.
 
 Use synthetic Mailpit checks and full assessment regressions before proposing a release. Record the deployed baseline, schema fingerprint and verified privileges. Obtain explicit approval before deployment. If email delivery needs to be disabled, restore the 503 containment handler and omit the delivery control. Keep the legacy report-data route closed. Neither application change requires a database rollback.

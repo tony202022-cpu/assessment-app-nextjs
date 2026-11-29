@@ -5,6 +5,8 @@ import { createClient } from "@supabase/supabase-js";
 
 const origin = "http://localhost:3000";
 const api = "http://127.0.0.1:54321";
+const lang = process.env.PHASE2_LOCALE === "ar" ? "ar" : "en";
+const arabic = lang === "ar";
 assert.equal(process.env.SUPABASE_URL, api);
 assert.equal(process.env.NEXT_PUBLIC_SUPABASE_URL, api);
 const db = createClient(api, process.env.SUPABASE_SERVICE_ROLE_KEY, {
@@ -43,9 +45,12 @@ try {
       (sel, text) => [...document.querySelectorAll(sel)].find((e) => e.innerText.trim().includes(text) && e.getClientRects().length && !e.disabled),
       {}, selector, label,
     );
+    if (selector === '[role="option"]') {
+      await handle.evaluate((option) => option.scrollIntoView({ block: "center" }));
+    }
     await handle.asElement().click();
   }
-  async function issue(credits) {
+  async function issue(credits, existing = true) {
     await page.goto(`${origin}/admin/access-center`, { waitUntil: "networkidle2" });
     await click("button", "Create Assessment Access");
     await click("button", "Advanced Outdoor Sales MRI");
@@ -53,8 +58,14 @@ try {
     await click("label", "Company");
     await click("button", "Continue");
     await page.waitForSelector("#existing-company");
-    await page.click("#existing-company");
-    await click('[role="option"]', name);
+    if (existing) {
+      await page.click("#existing-company");
+      await click('[role="option"]', name);
+    } else {
+      await page.type("#company-name", `${name} new`);
+      await page.type("#manager-name", "New Synthetic Manager");
+      await page.type("#manager-email", `new-${id}@example.invalid`);
+    }
     await page.type("#credits", String(credits));
     await page.type("#company-commercial-reference", `browser-${id}-${credits}`);
     await click("button", "Continue");
@@ -66,7 +77,7 @@ try {
       await click("button", action);
       const response = await pending;
       const payload = response.request().postDataJSON ? response.request().postDataJSON() : JSON.parse(response.request().postData());
-      assert.equal(payload.existingCompanyId, id);
+      assert.equal(payload.existingCompanyId, existing ? id : null);
       assert.equal(payload.credits, credits);
       if (!response.ok()) {
         const { error: { code, message, fields } = {} } = await response.json();
@@ -74,13 +85,136 @@ try {
       }
     }
     await page.waitForFunction(() => document.body.innerText.includes("Assessment access issued"));
-    const row = await db.from("companies").select("credits_balance,package_size,manager_token").eq("id", id).single();
+    const row = await db.from("companies").select("id,credits_balance,package_size,manager_token")
+      .eq("billing_email", `${existing ? "" : "new-"}${id}@example.invalid`).single();
     assert.equal(row.error, null);
-    assert.deepEqual(row.data, { credits_balance: 4 + credits, package_size: 5 + credits, manager_token: managerToken });
+    assert.equal(row.data.credits_balance, (existing ? 4 : 0) + credits);
+    assert.equal(row.data.package_size, (existing ? 5 : 0) + credits);
+    if (existing) {
+      assert.equal(row.data.id, id);
+      assert.equal(row.data.manager_token, managerToken);
+    } else {
+      assert.notEqual(row.data.id, id);
+      assert.ok(row.data.manager_token);
+    }
   }
   await issue(0);
   await issue(2);
-  console.log("Existing-company wizard: zero and positive preview and execution passed.");
+  await issue(1, false);
+  console.log("Company wizard: existing zero and positive top-up and new-company issuance passed.");
+
+  await page.goto(`${origin}/admin/access-center`, { waitUntil: "networkidle2" });
+  await click("button", "Create Assessment Access");
+  await click("button", "Advanced SME Business Health MRI");
+  await click("button", "Continue");
+  await click("label", "Complimentary");
+  await click("button", "Continue");
+  const recipient = `sme-${id}@example.invalid`;
+  await page.type("#participant-name", "Synthetic SME Participant");
+  await page.type("#participant-email", recipient);
+  await page.type("#individual-commercial-reference", `sme-browser-${id}`);
+  await click("button", "Continue");
+  await page.click("#report-visibility");
+  await click('[role="option"]', "Participant only");
+  await click("button", "Continue");
+  for (const action of ["Preview Issuance", "Issue Access"]) {
+    const pending = page.waitForResponse((res) => res.url().endsWith("/assessment-access/individual/issue"));
+    await click("button", action);
+    const response = await pending;
+    if (!response.ok()) {
+      const { error: { code, message } = {} } = await response.json();
+      assert.fail(`SME ${action}: ${response.status()} ${code ?? ""} ${message ?? ""}`);
+    }
+  }
+  await page.waitForFunction(() => document.body.innerText.includes("Assessment access issued"));
+  const token = await db.from("access_tokens").select("id,token_string,assessment_type,entitlement_type,remaining_uses")
+    .eq("recipient_email", recipient).single();
+  assert.equal(token.error, null);
+  assert.equal(token.data.assessment_type, "sme_business_health_mri");
+  assert.equal(token.data.entitlement_type, "complimentary");
+  assert.equal(token.data.remaining_uses, 1);
+  console.log("SME complimentary wizard: preview, confirmation and named entitlement passed.");
+  const password = randomUUID();
+  const authUser = await db.auth.admin.createUser({ email: recipient, password, email_confirm: true });
+  assert.equal(authUser.error, null);
+  await page.deleteCookie({ url: origin, name: cookie.split("=")[0] });
+  await page.goto(`${origin}/sme-business-health-mri?token=${encodeURIComponent(token.data.token_string)}`, { waitUntil: "networkidle2" });
+  await click("a", arabic ? "العربية" : "English");
+  await page.waitForSelector('input[autocomplete="name"]');
+  await page.type('input[autocomplete="name"]', "Synthetic SME Participant");
+  await page.type('input[autocomplete="email"]', recipient);
+  await page.type('input[type="password"]', password);
+  const result = page.waitForResponse((res) => res.url().endsWith("/api/start-assessment"));
+  await click('button:not([class*="h-11"])', arabic ? "تسجيل الدخول" : "Sign In");
+  const started = await result;
+  assert.equal(started.status(), 200);
+  const { attemptId } = await started.json();
+  await page.waitForFunction(() => location.pathname.endsWith("/instructions"));
+  const attempt = await db.from("quiz_attempts").select("assessment_id,language,user_id,access_token_id").eq("id", attemptId).single();
+  assert.equal(attempt.error, null);
+  assert.deepEqual(attempt.data, {
+    assessment_id: "sme_business_health_mri", language: lang,
+    user_id: authUser.data.user.id, access_token_id: token.data.id,
+  });
+  const consumption = await db.from("access_tokens").select("is_used,remaining_uses").eq("id", token.data.id).single();
+  assert.equal(consumption.error, null);
+  assert.deepEqual(consumption.data, { is_used: true, remaining_uses: 0 });
+  console.log(`SME ${lang} entry: named login, token consumption and instructions passed.`);
+  const questionCount = await db.from("questions").select("id", { count: "exact", head: true })
+    .eq("assessment_id", "sme_business_health_mri");
+  assert.equal(questionCount.error, null);
+  if (questionCount.count === 0) {
+    const questions = await db.from("questions").insert(Array.from({ length: 75 }, (_, i) => ({
+      assessment_id: "sme_business_health_mri", competency_id: "synthetic_competency",
+      question_en: `Synthetic Phase 2 question ${i + 1}`, question_ar: `سؤال اختباري ${i + 1}`,
+      options_en: ["Synthetic best answer", "Synthetic medium answer", "Synthetic low answer", "Synthetic zero answer"],
+      options_ar: ["أفضل إجابة اختبارية", "إجابة اختبارية متوسطة", "إجابة اختبارية منخفضة", "إجابة اختبارية صفرية"],
+      options_scores: [5, 3, 1, 0],
+    })));
+    assert.equal(questions.error, null);
+  }
+  await click("button", arabic ? "ابدأ تشخيص صحة الشركة" : "Start the Business Health Diagnostic");
+  for (let i = 1; i <= 75; i++) {
+    await page.waitForFunction((number) => [...document.querySelectorAll("span")]
+      .some((span) => span.textContent.trim() === `${number}/75`), {}, i);
+    await click("button", arabic ? "أفضل إجابة اختبارية" : "Synthetic best answer");
+  }
+  await page.waitForFunction(() => location.pathname.endsWith("/results"), { timeout: 60000 });
+  const scored = await db.from("quiz_attempts").select("completed_at,total_percentage,answers").eq("id", attemptId).single();
+  assert.equal(scored.error, null);
+  assert.ok(scored.data.completed_at);
+  assert.equal(scored.data.total_percentage, 100);
+  assert.equal(scored.data.answers.length, 75);
+  await click("button", arabic ? "افتح التقرير التشخيصي الكامل" : "View Full Diagnostic Report");
+  await page.waitForFunction(() => location.pathname.endsWith("/report"));
+  await click("button", arabic ? "أرسل تقريري بالبريد الإلكتروني" : "Email My Report");
+  await page.waitForFunction((text) => document.body.innerText.includes(text), {},
+    arabic ? "تم الإرسال إلى بريد حسابك." : "Sent to your account email.");
+  const pdf = await page.pdf();
+  assert.equal(Buffer.from(pdf).subarray(0, 5).toString(), "%PDF-");
+  console.log(`SME ${lang}: 75 answers, perfect score, participant report, browser print PDF and email passed.`);
+
+  const policy = await db.from("assessment_issuance_policies").select("id,access_token_id")
+    .eq("company_id", id).eq("report_visibility", "manager-only").limit(1).single();
+  assert.equal(policy.error, null);
+  const companyAttempt = randomUUID();
+  const companyReport = await db.from("quiz_attempts").insert({
+    id: companyAttempt, user_id: authUser.data.user.id, company_id: id,
+    assessment_id: "outdoor_sales_mri", language: lang, answers: [], score: 5,
+    total_questions: 75, total_percentage: 100, completed_at: new Date().toISOString(),
+    access_token_id: policy.data.access_token_id, issuance_policy_id: policy.data.id,
+  });
+  assert.equal(companyReport.error, null);
+  const viewPath = `${origin}/outdoor-mri/report?attemptId=${companyAttempt}`;
+  // A participant session alone cannot open the manager-only report.
+  await page.goto(viewPath, { waitUntil: "networkidle2" });
+  assert.match(await page.evaluate(() => document.body.innerText), /Report access blocked/);
+  await page.goto(`${viewPath}&managerToken=${encodeURIComponent(randomUUID())}`, { waitUntil: "networkidle2" });
+  assert.match(await page.evaluate(() => document.body.innerText), /Report access blocked/);
+  await page.goto(`${viewPath}&managerToken=${encodeURIComponent(managerToken)}`, { waitUntil: "networkidle2" });
+  assert.doesNotMatch(await page.evaluate(() => document.body.innerText), /Report access blocked|Report not found/);
+  await page.waitForSelector('a[href^="/outdoor-mri/results?"]');
+  console.log("Manager-only HTML report: participant and invalid token blocked, assigned manager allowed.");
 } finally {
   await browser.close();
 }
