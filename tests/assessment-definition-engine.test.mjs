@@ -24,6 +24,18 @@ function loadTypeScript(file) {
 
 const { AssessmentLoader, AssessmentDefinitionValidationError } = loadTypeScript("assessment-loader");
 const { AssessmentRegistry, assessmentRegistry } = loadTypeScript("assessment-registry");
+const { administrativeEligibility } = loadTypeScript("../assessment-access-center/administrative-eligibility");
+
+test("unified administrative catalog offers four premium issuance modes and keeps Scans free", () => {
+  const offerings = assessmentRegistry.listCurrent().map(entry => administrativeEligibility(entry));
+  assert.deepEqual(offerings.filter(entry => entry.funding === "premium"),
+    Array.from({ length: 4 }, () => ({ funding: "premium", individual: true, company: true, complimentary: true })));
+  assert.deepEqual(offerings.filter(entry => entry.funding === "free"),
+    Array.from({ length: 2 }, () => ({ funding: "free", individual: true, company: true, complimentary: true })));
+  const legacyRoute = readFileSync(new URL("../app/admin/complimentary/page.tsx", import.meta.url), "utf8");
+  assert.match(legacyRoute, /redirect\("\/admin\/access-center"\)/);
+  assert.doesNotMatch(legacyRoute, /listComplimentaryAssessments|ComplimentaryHome/);
+});
 
 function definition(overrides = {}) {
   const base = {
