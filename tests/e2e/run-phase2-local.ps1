@@ -34,6 +34,8 @@ try {
     } catch { Start-Sleep -Seconds 1 }
   }
   if (-not $ready) { throw 'Local app not ready. Build with loopback Supabase settings first.' }
+  node tests/integration/phase2-report-email.mjs
+  if ($LASTEXITCODE) { throw 'Mailpit test failed.' }
   node tests/e2e/phase2-existing-company.mjs
   if ($LASTEXITCODE) { throw 'Browser test failed.' }
 } finally {

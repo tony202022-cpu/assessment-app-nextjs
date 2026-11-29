@@ -23,7 +23,7 @@ export default function EmailReportButton({ attemptId, slug, arabic }: {
       const response = await fetch("/api/send-report", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
-        body: JSON.stringify({ attemptId, slug }),
+        body: JSON.stringify({ attemptId, slug, lang: arabic ? "ar" : "en" }),
       });
       if (!response.ok) throw new Error("Delivery failed");
       setMessage(arabic ? "تم الإرسال إلى بريد حسابك." : "Sent to your account email.");

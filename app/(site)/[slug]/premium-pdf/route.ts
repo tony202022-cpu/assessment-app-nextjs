@@ -1,6 +1,7 @@
 // FILE: app/(site)/[slug]/premium-pdf/route.ts
 import "server-only";
 import { NextRequest } from "next/server";
+import { ReportAuthorizationService } from "@/modules/report-authorization/report-authorization-service";
 import { createClient } from "@supabase/supabase-js";
 import {
   getRecommendations,
@@ -215,7 +216,7 @@ function getPdfMakePrinter() {
   const PdfPrinter = require("pdfmake/src/printer");
 
   return new PdfPrinter({
-    Roboto: {
+    Helvetica: {
       normal: "Helvetica",
       bold: "Helvetica-Bold",
       italics: "Helvetica-Oblique",
@@ -508,6 +509,18 @@ export async function GET(request: NextRequest, context: { params: { slug: strin
     const isSme = slug.toLowerCase().includes("sme-business-health") || slug.toLowerCase().includes("business-health");
     if (!isSme) {
       return new Response("Premium PDF V1 is currently enabled for SME Business Health MRI only.", { status: 404 });
+    }
+
+    const access = await new ReportAuthorizationService().authorizeAttemptAccess({
+      attemptId,
+      expectedAssessmentSlug: "sme-business-health-mri",
+      cookies: request.cookies,
+      headers: request.headers,
+      managerToken: url.searchParams.get("managerToken") || "",
+      purpose: "pdf",
+    });
+    if (!access.authorized) {
+      return new Response("Report not found", { status: 404, headers: { "Cache-Control": "private, no-store" } });
     }
 
     if (lang === "ar") {

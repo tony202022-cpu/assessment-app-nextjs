@@ -1,6 +1,5 @@
 import nodemailer from "nodemailer";
 import { getSupabaseAdmin } from "@/lib/offline-company";
-import { consumeRateLimit } from "@/lib/offline-company-rate-limit";
 import { ReportAuthorizationService } from "@/modules/report-authorization/report-authorization-service";
 
 export const runtime = "nodejs";
@@ -20,7 +19,8 @@ export async function POST(request: Request) {
     const body = await request.json().catch(() => null);
     if (!body || typeof body.attemptId !== "string" ||
         typeof body.slug !== "string" || !/^[a-z0-9-]{1,100}$/.test(body.slug) ||
-        Object.keys(body).some((key) => key !== "attemptId" && key !== "slug")) {
+        (body.lang !== undefined && body.lang !== "en" && body.lang !== "ar") ||
+        Object.keys(body).some((key) => !["attemptId", "slug", "lang"].includes(key))) {
       return reply(400, { error: "Invalid report request." });
     }
 
@@ -44,15 +44,19 @@ export async function POST(request: Request) {
       return reply(403, { error: "Report delivery is unavailable for this attempt." });
     }
 
-    const throttle = consumeRateLimit(`report-email:${user.id}`, 3, 15 * 60 * 1000);
-    if (!throttle.allowed) {
-      return reply(429, { error: "Please try again later." }, { "Retry-After": String(throttle.retryAfter) });
+    const quota = await database.rpc("reserve_report_email", { p_user_id: user.id });
+    if (quota.error) {
+      return reply(503, { error: "Email delivery is unavailable." });
+    }
+    if (quota.data !== true) {
+      return reply(429, { error: "Please try again later." }, { "Retry-After": "900" });
     }
 
     const local = process.env.REPORT_EMAIL_LOCAL_TEST === "1";
     const origin = local ? "http://127.0.0.1:3000" : "https://app.careerlabsai.com";
-    const link = new URL(`/${body.slug}/report`, origin);
+    const link = new URL(`/${body.slug}/report/open`, origin);
     link.searchParams.set("attemptId", allowed.attempt.id);
+    if (body.lang === "ar") link.searchParams.set("lang", "ar");
     const host = local ? "127.0.0.1" : process.env.SMTP_HOST;
     const port = local ? 54325 : Number(process.env.SMTP_PORT);
     const from = local ? "reports@example.invalid" : process.env.SMTP_USER;
@@ -68,8 +72,9 @@ export async function POST(request: Request) {
     await transport.sendMail({
       from,
       to: { address: user.email, name: "" },
-      subject: "Your Career Labs AI assessment report",
-      text: `Open your report in the browser where you completed the assessment: ${link.href}`,
+      subject: body.lang === "ar" ? "تقرير تقييم Career Labs AI" : "Your Career Labs AI assessment report",
+      text: body.lang === "ar" ? `سجّل الدخول بحساب التقييم لفتح تقريرك: ${link.href}`
+        : `Sign in with your assessment account to open your report: ${link.href}`,
     });
     return reply(200, { success: true });
   } catch {

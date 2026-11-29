@@ -36,13 +36,14 @@ try {
   assert.equal((await send({ ...payload, email: "other@example.invalid" }, token)).status, 400);
   assert.equal((await send({ ...payload, reportUrl: "https://example.invalid" }, token)).status, 400);
   assert.equal((await send({ ...payload, slug: "outdoor-mri" }, token)).status, 403);
-  for (let i = 0; i < 3; i++) assert.equal((await send(payload, token)).status, 200);
+  const parallel = await Promise.all(Array.from({ length: 4 }, () => send(payload, token)));
+  assert.deepEqual(parallel.map((response) => response.status).sort(), [200, 200, 200, 429]);
   assert.equal((await send(payload, token)).status, 429);
   const mailbox = await fetch("http://127.0.0.1:54329/api/v1/messages").then((r) => r.json());
   const received = mailbox.messages.filter((m) => m.To.some((to) => to.Address === email));
   assert.equal(received.length, 3);
   const message = await fetch(`http://127.0.0.1:54329/api/v1/message/${received[0].ID}`).then((r) => r.json());
-  assert.match(message.Text, new RegExp(`http://127\\.0\\.0\\.1:3000/outdoor-scan/report\\?attemptId=${attemptId}`));
+  assert.match(message.Text, new RegExp(`http://127\\.0\\.0\\.1:3000/outdoor-scan/report/open\\?attemptId=${attemptId}`));
   assert.doesNotMatch(message.Text, /managerToken|Bearer/);
   console.log("Mailpit report delivery, recipient, URL and rate-limit checks passed.");
 } finally {

@@ -194,6 +194,47 @@ try {
   assert.equal(Buffer.from(pdf).subarray(0, 5).toString(), "%PDF-");
   console.log(`SME ${lang}: 75 answers, perfect score, participant report, browser print PDF and email passed.`);
 
+  const download = `/sme-business-health-mri/premium-pdf?attemptId=${attemptId}&lang=en`;
+  const anonymousDownload = await fetch(origin + download);
+  assert.equal(anonymousDownload.status, 404);
+  const authorizedPdf = await page.evaluate(async (path) => {
+    const response = await fetch(path);
+    return { status: response.status, contentType: response.headers.get("content-type"),
+      failure: response.ok ? undefined : (await response.text()).slice(0, 300) };
+  }, download);
+
+  const mailbox = await fetch("http://127.0.0.1:54329/api/v1/messages").then((response) => response.json());
+  const received = mailbox.messages.find((message) => message.To.some((to) => to.Address === recipient));
+  assert.ok(received, "Expected report link in the synthetic mailbox");
+  const mail = await fetch(`http://127.0.0.1:54329/api/v1/message/${received.ID}`).then((response) => response.json());
+  const link = new URL(mail.Text.match(/https?:\/\/[^\s]+/)[0]);
+  assert.equal(link.origin, "http://127.0.0.1:3000");
+  assert.equal(link.pathname, "/sme-business-health-mri/report/open");
+  assert.equal(link.searchParams.get("attemptId"), attemptId);
+  assert.equal(link.searchParams.has("managerToken"), false);
+  const otherDevice = await browser.createBrowserContext();
+  try {
+    const fresh = await otherDevice.newPage();
+    await fresh.setRequestInterception(true);
+    fresh.on("request", (request) => {
+      const url = new URL(request.url());
+      if ([origin, api].includes(url.origin) || url.protocol === "data:") void request.continue();
+      else void request.abort();
+    });
+    // localhost is the runner's canonical origin; keep the mailed path/query.
+    await fresh.goto(origin + link.pathname + link.search, { waitUntil: "networkidle2" });
+    await fresh.type('[name="email"]', recipient);
+    await fresh.type('[name="password"]', password);
+    await fresh.click("form button");
+    await fresh.waitForFunction(() => location.pathname.endsWith("/report"));
+    await fresh.waitForSelector("main a, main button");
+  } finally {
+    await otherDevice.close();
+  }
+  console.log("SME report: anonymous PDF denied and fresh-browser email sign-in passed.");
+  assert.equal(authorizedPdf.status, 200, authorizedPdf.failure);
+  assert.match(authorizedPdf.contentType, /^application\/pdf/);
+
   const policy = await db.from("assessment_issuance_policies").select("id,access_token_id")
     .eq("company_id", id).eq("report_visibility", "manager-only").limit(1).single();
   assert.equal(policy.error, null);

@@ -1,4 +1,7 @@
 import "server-only";
+import { cookies, headers } from "next/headers";
+import { notFound } from "next/navigation";
+import { ReportAuthorizationService } from "@/modules/report-authorization/report-authorization-service";
 import { createClient } from "@supabase/supabase-js";
 import React from "react";
 
@@ -1563,6 +1566,12 @@ const BonusesPage = ({ ar }: any) => {
 // ============================================================================
 export default async function PdfMriReportPage({ params, searchParams }: any) {
   const attemptId = (params.attemptId || "").trim();
+  const access = await new ReportAuthorizationService().authorizeAttemptAccess({
+    attemptId, expectedAssessmentSlug: "outdoor-mri", cookies: cookies(), headers: headers(),
+    managerToken: typeof searchParams?.managerToken === "string" ? searchParams.managerToken : undefined,
+    purpose: "pdf",
+  });
+  if (!access.authorized) notFound();
   const lang = (searchParams?.lang || "en").toLowerCase() === "ar" ? "ar" : "en";
   const ar = lang === "ar";
 
